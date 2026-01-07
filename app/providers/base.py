@@ -1,6 +1,4 @@
-"""
-Базовый абстрактный класс для всех AI провайдеров.
-"""
+"""Base abstract class for all AI providers."""
 
 from abc import ABC, abstractmethod
 from typing import List, Dict, Optional, Any, TYPE_CHECKING
@@ -11,7 +9,7 @@ if TYPE_CHECKING:
 
 
 class ProviderType(Enum):
-    """Типы AI провайдеров"""
+    """AI provider types."""
     OPENAI = "openai"
     CLAUDE = "claude"
     GEMINI = "gemini"
@@ -19,7 +17,7 @@ class ProviderType(Enum):
 
 
 class AIMessage:
-    """Универсальная структура сообщения"""
+    """Universal message structure."""
     
     def __init__(self, role: str, content: str, metadata: Optional[Dict[str, Any]] = None):
         self.role = role  # "system", "user", "assistant"
@@ -28,7 +26,7 @@ class AIMessage:
 
 
 class AIResponse:
-    """Универсальная структура ответа от AI"""
+    """Universal AI response structure."""
     
     def __init__(
         self, 
@@ -44,19 +42,19 @@ class AIResponse:
 
 
 class BaseAIProvider(ABC):
-    """Базовый класс для всех AI провайдеров"""
+    """Base class for all AI providers."""
     
     def __init__(self, api_key: str, model: str, storage: Optional["ConversationStorage"] = None):
         self.api_key = api_key
         self.model = model
         self.storage = storage
-        # Для обратной совместимости: если storage не передан, используем память
+        # Backwards compatibility: use memory if storage not provided
         self.conversations: Dict[int, List[AIMessage]] = {}
     
     @property
     @abstractmethod
     def provider_type(self) -> ProviderType:
-        """Тип провайдера"""
+        """Provider type."""
         pass
     
     @abstractmethod
@@ -67,17 +65,16 @@ class BaseAIProvider(ABC):
         system_prompt: Optional[str] = None,
         model_override: Optional[str] = None
     ) -> AIResponse:
-        """
-        Отправляет сообщение и возвращает ответ.
+        """Send a message and return response.
         
         Args:
-            user_id: ID пользователя для ведения истории
-            message: Сообщение пользователя
-            system_prompt: Системный промпт (опционально)
-            model_override: Модель, которой принудительно выполнить запрос (опционально)
+            user_id: User ID for history tracking.
+            message: User message.
+            system_prompt: System prompt (optional).
+            model_override: Force specific model for request (optional).
             
         Returns:
-            AIResponse с ответом провайдера
+            AIResponse with provider response.
         """
         pass
     
@@ -87,46 +84,45 @@ class BaseAIProvider(ABC):
         user_id: int, 
         messages: List[AIMessage]
     ) -> AIResponse:
-        """
-        Отправляет список сообщений и возвращает ответ.
+        """Send a list of messages and return response.
         
         Args:
-            user_id: ID пользователя
-            messages: Список сообщений
+            user_id: User ID.
+            messages: List of messages.
             
         Returns:
-            AIResponse с ответом провайдера
+            AIResponse with provider response.
         """
         pass
     
     async def clear_conversation(self, user_id: int) -> None:
-        """Очищает историю разговора для пользователя"""
+        """Clear conversation history for user."""
         if self.storage:
             await self.storage.clear_history(user_id, self.provider_type.value)
         else:
-            # Fallback на память
+            # Fallback to memory
             if user_id in self.conversations:
                 del self.conversations[user_id]
     
     async def get_conversation_length(self, user_id: int) -> int:
-        """Возвращает количество сообщений в разговоре"""
+        """Return number of messages in conversation."""
         if self.storage:
             return await self.storage.get_conversation_length(user_id, self.provider_type.value)
         else:
             return len(self.conversations.get(user_id, []))
     
     async def add_message_to_history(self, user_id: int, message: AIMessage) -> None:
-        """Добавляет сообщение в историю"""
+        """Add message to history."""
         if self.storage:
             await self.storage.save_message(user_id, self.provider_type.value, message)
         else:
-            # Fallback на память
+            # Fallback to memory
             if user_id not in self.conversations:
                 self.conversations[user_id] = []
             self.conversations[user_id].append(message)
     
     async def get_conversation_history(self, user_id: int) -> List[AIMessage]:
-        """Получает историю разговора"""
+        """Get conversation history."""
         if self.storage:
             return await self.storage.get_history(user_id, self.provider_type.value)
         else:

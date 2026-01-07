@@ -1,6 +1,4 @@
-"""
-Шлюз для выбора и управления AI провайдерами.
-"""
+"""Gateway for selecting and managing AI providers."""
 
 import logging
 from typing import Dict, Optional, Type
@@ -17,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class AIProviderGateway:
-    """Шлюз для управления AI провайдерами"""
+    """Gateway for managing AI providers."""
     
     def __init__(self):
         self._providers: Dict[ProviderType, BaseAIProvider] = {}
@@ -29,30 +27,28 @@ class AIProviderGateway:
         provider: BaseAIProvider,
         is_default: bool = False
     ) -> None:
-        """
-        Регистрирует провайдера в шлюзе.
+        """Register a provider in the gateway.
         
         Args:
-            provider_type: Тип провайдера
-            provider: Экземпляр провайдера
-            is_default: Использовать как провайдер по умолчанию
+            provider_type: Provider type.
+            provider: Provider instance.
+            is_default: Use as default provider.
         """
         self._providers[provider_type] = provider
         
         if is_default or self._default_provider is None:
             self._default_provider = provider_type
         
-        logger.info(f"Зарегистрирован провайдер: {provider_type.value}")
+        logger.info(f"Registered provider: {provider_type.value}")
     
     def get_provider(self, provider_type: Optional[ProviderType] = None) -> Optional[BaseAIProvider]:
-        """
-        Получает провайдера по типу или провайдера по умолчанию.
+        """Get provider by type or default provider.
         
         Args:
-            provider_type: Тип провайдера (если None, возвращает провайдер по умолчанию)
+            provider_type: Provider type (if None, returns default provider).
             
         Returns:
-            Экземпляр провайдера или None
+            Provider instance or None.
         """
         if provider_type is None:
             provider_type = self._default_provider
@@ -60,7 +56,7 @@ class AIProviderGateway:
         return self._providers.get(provider_type)
     
     def get_available_providers(self) -> list[ProviderType]:
-        """Возвращает список доступных провайдеров"""
+        """Return list of available providers."""
         return list(self._providers.keys())
     
     async def send_message(
@@ -72,19 +68,18 @@ class AIProviderGateway:
         model_override: Optional[str] = None,
         audio_bytes = None
     ) -> AIResponse:
-        """
-        Отправляет сообщение через указанный или дефолтный провайдер.
+        """Send message through specified or default provider.
         
         Args:
-            user_id: ID пользователя
-            message: Сообщение
-            system_prompt: Системный промпт
-            provider_type: Тип провайдера (если None, использует дефолтный)
-            model_override: Модель для использования (опционально)
-            audio_bytes: Аудиофайл для мультимодальных провайдеров (опционально)
+            user_id: User ID.
+            message: Message text.
+            system_prompt: System prompt.
+            provider_type: Provider type (if None, uses default).
+            model_override: Model to use (optional).
+            audio_bytes: Audio file for multimodal providers (optional).
             
         Returns:
-            AIResponse с ответом
+            AIResponse with response.
         """
         logger.debug(f"Gateway.send_message: user={user_id}, provider_type={provider_type}, model={model_override}")
         
@@ -92,7 +87,7 @@ class AIProviderGateway:
         
         if not provider:
             available = [p.value for p in self.get_available_providers()]
-            error_msg = f"Провайдер недоступен. Запрошен: {provider_type}, Доступные: {available}"
+            error_msg = f"Provider unavailable. Requested: {provider_type}, Available: {available}"
             logger.error(error_msg)
             return AIResponse(
                 content="",
@@ -100,8 +95,8 @@ class AIProviderGateway:
                 error=error_msg
             )
         
-        # Валидация пользовательского ввода выполняется на уровне хэндлеров.
-        # На уровне gateway не валидируем, чтобы не затрагивать системные промпты/AI ответы.
+        # User input validation is performed at handler level.
+        # Gateway does not validate to avoid affecting system prompts/AI responses.
         validated_message = message
         validated_system_prompt = system_prompt
         
@@ -113,7 +108,7 @@ class AIProviderGateway:
         last_error: Exception | None = None
         for attempt in range(1, max_retries + 1):
             try:
-                # Для Gemini провайдера передаём аудиобайты
+                # Pass audio bytes for Gemini provider
                 if audio_bytes and hasattr(provider, 'send_message') and provider.provider_type == ProviderType.GEMINI:
                     coro = provider.send_message(
                         user_id, 
@@ -125,7 +120,7 @@ class AIProviderGateway:
                 else:
                     coro = provider.send_message(user_id, validated_message, validated_system_prompt, model_override)
 
-                # Таймаут на уровне шлюза
+                # Gateway-level timeout
                 return await asyncio.wait_for(coro, timeout=timeout_sec)
             except Exception as e:
                 last_error = e
@@ -137,15 +132,15 @@ class AIProviderGateway:
                 if attempt < max_retries:
                     await asyncio.sleep(backoff * attempt)
                 else:
-                    error_msg = f"Ошибка провайдера {getattr(provider, 'provider_type', '?')}: {e}"
+                    error_msg = f"Provider error {getattr(provider, 'provider_type', '?')}: {e}"
                     return AIResponse(content="", success=False, error=error_msg)
     
     async def clear_conversation(self, user_id: int, provider_type: Optional[ProviderType] = None) -> None:
-        """Очищает историю разговора у провайдера"""
+        """Clear conversation history for provider."""
         provider = self.get_provider(provider_type)
         if provider:
             await provider.clear_conversation(user_id)
 
 
-# Глобальный экземпляр шлюза
+# Global gateway instance
 gateway = AIProviderGateway()
