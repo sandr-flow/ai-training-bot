@@ -1,6 +1,4 @@
-"""
-Обработчики для команд помощи, FAQ и списка команд.
-"""
+"""Handlers for help commands, FAQ and command list."""
 
 from aiogram import Router, F
 from aiogram.filters import Command
@@ -18,7 +16,7 @@ router = Router(name="help")
 
 @router.message(Command("help"))
 async def cmd_help(message: Message):
-    """Показывает список доступных команд."""
+    """Show list of available commands."""
     await message.answer(
         Texts.HELP_COMMANDS,
         parse_mode="Markdown",
@@ -28,7 +26,7 @@ async def cmd_help(message: Message):
 
 @router.message(Command("faq"))
 async def cmd_faq(message: Message):
-    """Показывает часто задаваемые вопросы."""
+    """Show frequently asked questions."""
     await message.answer(
         Texts.FAQ_CONTENT,
         parse_mode="Markdown",
@@ -38,7 +36,7 @@ async def cmd_faq(message: Message):
 
 @router.callback_query(F.data == CALLBACK_NAV_HELP)
 async def nav_help(callback: CallbackQuery):
-    """Обработчик кнопки 'Команды' в меню."""
+    """Handle 'Commands' button in menu."""
     if not callback.message:
         await callback.answer()
         return
@@ -50,7 +48,7 @@ async def nav_help(callback: CallbackQuery):
             reply_markup=get_back_menu_inline()
         )
     except Exception:
-        # Если не удалось отредактировать, отправляем новое сообщение
+        # If edit failed, send new message
         await callback.message.answer(
             Texts.HELP_COMMANDS,
             parse_mode="Markdown",
@@ -62,7 +60,7 @@ async def nav_help(callback: CallbackQuery):
 
 @router.callback_query(F.data == CALLBACK_NAV_FAQ)
 async def nav_faq(callback: CallbackQuery):
-    """Обработчик кнопки 'FAQ' в меню."""
+    """Handle 'FAQ' button in menu."""
     if not callback.message:
         await callback.answer()
         return
@@ -74,7 +72,7 @@ async def nav_faq(callback: CallbackQuery):
             reply_markup=get_back_menu_inline()
         )
     except Exception:
-        # Если не удалось отредактировать, отправляем новое сообщение
+        # If edit failed, send new message
         await callback.message.answer(
             Texts.FAQ_CONTENT,
             parse_mode="Markdown",
