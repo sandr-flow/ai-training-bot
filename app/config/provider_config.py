@@ -1,3 +1,5 @@
+"""AI provider configuration for different cases."""
+
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
@@ -6,7 +8,7 @@ from app.providers.base import ProviderType
 
 @dataclass(frozen=True)
 class ProviderSettings:
-    """Конфигурация одного вызова провайдера."""
+    """Configuration for a single provider call."""
 
     provider: ProviderType
     model: str
@@ -14,13 +16,13 @@ class ProviderSettings:
 
 @dataclass(frozen=True)
 class ProviderConfig:
-    """Конфигурация провайдера с поддержкой фоллбэка."""
+    """Provider configuration with fallback support."""
 
     primary: ProviderSettings
     fallback: Optional[ProviderSettings] = None
 
     def chain(self) -> List[ProviderSettings]:
-        """Возвращает последовательность попыток вызова провайдеров."""
+        """Return sequence of provider call attempts."""
         attempts: List[ProviderSettings] = [self.primary]
         if self.fallback:
             attempts.append(self.fallback)
@@ -29,7 +31,7 @@ class ProviderConfig:
 
 @dataclass(frozen=True)
 class CaseProviderConfig:
-    """Конфигурация провайдеров для кейса."""
+    """Provider configuration for a case."""
 
     dialogue: ProviderConfig
     reviewer: ProviderConfig
@@ -67,18 +69,39 @@ _CASE_PROVIDER_CONFIG: Dict[str, CaseProviderConfig] = {
 
 
 def get_case_provider_config(case_id: str) -> CaseProviderConfig:
-    """Возвращает конфигурацию провайдеров для кейса."""
+    """Return provider configuration for a case.
+    
+    Args:
+        case_id: Case identifier.
+        
+    Returns:
+        CaseProviderConfig for the specified case.
+        
+    Raises:
+        ValueError: If providers are not configured for the case.
+    """
     try:
         return _CASE_PROVIDER_CONFIG[case_id]
     except KeyError as exc:
-        raise ValueError(f"Провайдеры не сконфигурированы для кейса '{case_id}'") from exc
+        raise ValueError(f"Providers not configured for case '{case_id}'") from exc
 
 
 def get_provider_chain(case_id: str, channel: str) -> List[ProviderSettings]:
-    """Возвращает цепочку из primary и fallback провайдеров для канала."""
+    """Return chain of primary and fallback providers for a channel.
+    
+    Args:
+        case_id: Case identifier.
+        channel: Provider channel ('dialogue' or 'reviewer').
+        
+    Returns:
+        List of ProviderSettings in order of attempt.
+        
+    Raises:
+        ValueError: If case or channel is unknown.
+    """
     config = get_case_provider_config(case_id)
     try:
         provider_config: ProviderConfig = getattr(config, channel)
     except AttributeError as exc:
-        raise ValueError(f"Неизвестный канал провайдера '{channel}' для кейса '{case_id}'") from exc
+        raise ValueError(f"Unknown provider channel '{channel}' for case '{case_id}'") from exc
     return provider_config.chain()
