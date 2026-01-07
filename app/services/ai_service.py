@@ -1,6 +1,4 @@
-"""
-Сервис для инициализации и управления AI провайдерами.
-"""
+"""Service for initializing and managing AI providers."""
 
 import logging
 from typing import List, Set
@@ -11,6 +9,7 @@ from app.config.provider_config import (
     get_case_provider_config,
 )
 from app.config.settings import Settings
+from app.db import db
 from app.providers.base import AIResponse, ProviderType
 from app.providers.gateway import gateway
 from app.providers.gemini import GeminiProvider
@@ -21,22 +20,22 @@ logger = logging.getLogger(__name__)
 
 
 def initialize_ai_providers() -> None:
-    """Инициализирует доступные AI провайдеры"""
+    """Initialize available AI providers."""
     settings = Settings()
     
-    # Выбираем хранилище: Postgres если DATABASE_URL задан, иначе память
+    # Select storage: Postgres if db connected, otherwise memory
     try:
-        if settings.DATABASE_URL:
-            storage = PostgresStorage(settings.DATABASE_URL)
-            logger.info("Используется PostgreSQL хранилище для диалогов")
+        if db.is_connected:
+            storage = PostgresStorage()
+            logger.info("Using PostgreSQL storage for dialogues")
         else:
             storage = InMemoryStorage()
-            logger.warning("DATABASE_URL не задан, используется in-memory хранилище (диалоги не сохраняются при перезапуске)")
+            logger.warning("Database not connected, using in-memory storage (dialogues not saved on restart)")
     except Exception as e:
-        logger.error(f"Ошибка создания хранилища диалогов: {e}, используем InMemoryStorage", exc_info=True)
+        logger.error(f"Error creating dialogue storage: {e}, using InMemoryStorage", exc_info=True)
         storage = InMemoryStorage()
     
-    # Инициализируем OpenAI провайдер
+    # Initialize OpenAI provider
     if settings.OPENAI_API_KEY:
         try:
             openai_provider = OpenAIProvider(
@@ -49,13 +48,13 @@ def initialize_ai_providers() -> None:
                 openai_provider, 
                 is_default=True
             )
-            logger.info("OpenAI провайдер инициализирован")
+            logger.info("OpenAI provider initialized")
         except Exception as e:
-            logger.error(f"Ошибка инициализации OpenAI провайдера: {e}", exc_info=True)
+            logger.error(f"Error initializing OpenAI provider: {e}", exc_info=True)
     else:
-        logger.warning("OPENAI_API_KEY не найден - OpenAI провайдер недоступен")
+        logger.warning("OPENAI_API_KEY not found - OpenAI provider unavailable")
     
-    # Инициализируем Gemini провайдер
+    # Initialize Gemini provider
     if settings.GEMINI_API_KEY:
         try:
             gemini_provider = GeminiProvider(
@@ -68,23 +67,23 @@ def initialize_ai_providers() -> None:
                 gemini_provider,
                 is_default=False
             )
-            logger.info("Gemini провайдер инициализирован")
+            logger.info("Gemini provider initialized")
         except Exception as e:
-            logger.error(f"Ошибка инициализации Gemini провайдера: {e}", exc_info=True)
+            logger.error(f"Error initializing Gemini provider: {e}", exc_info=True)
     else:
-        logger.info("GEMINI_API_KEY не найден - Gemini провайдер недоступен")
+        logger.info("GEMINI_API_KEY not found - Gemini provider unavailable")
     
-    # Здесь в будущем добавим другие провайдеры:
+    # Future providers can be added here:
     # if settings.CLAUDE_API_KEY:
     #     claude_provider = ClaudeProvider(settings.CLAUDE_API_KEY)
     #     gateway.register_provider(ProviderType.CLAUDE, claude_provider)
     
     available_providers = [p.value for p in gateway.get_available_providers()]
-    logger.info(f"Инициализированы AI провайдеры: {available_providers}")
+    logger.info(f"AI providers initialized: {available_providers}")
 
 
 def get_ai_gateway():
-    """Возвращает глобальный экземпляр шлюза"""
+    """Return global gateway instance."""
     return gateway
 
 
@@ -97,7 +96,7 @@ async def send_case_message(
     system_prompt: str | None = None,
     audio_bytes=None,
 ) -> AIResponse:
-    """Отправляет сообщение, используя конфигурацию провайдеров кейса."""
+    """Send message using case provider configuration."""
     provider_chain = _get_provider_chain(case_id, channel)
     errors: List[str] = []
 
@@ -149,12 +148,12 @@ async def send_case_message(
     return AIResponse(
         content="",
         success=False,
-        error="; ".join(errors) if errors else "Все провайдеры недоступны",
+        error="; ".join(errors) if errors else "All providers unavailable",
     )
 
 
 async def clear_case_conversations(case_id: str, user_id: int) -> None:
-    """Очищает историю разговоров для всех провайдеров, связанных с кейсом."""
+    """Clear conversation history for all providers associated with a case."""
     unique_providers: Set[ProviderType] = set()
     case_config = get_case_provider_config(case_id)
 
@@ -172,7 +171,7 @@ async def clear_case_conversations(case_id: str, user_id: int) -> None:
 
 
 async def clear_all_conversations(user_id: int) -> None:
-    """Очищает историю разговоров для всех доступных провайдеров (при /start, возврате в меню)."""
+    """Clear conversation history for all available providers (on /start, return to menu)."""
     available_providers = gateway.get_available_providers()
     for provider_type in available_providers:
         await gateway.clear_conversation(user_id, provider_type=provider_type)
@@ -185,7 +184,7 @@ async def send_dialogue_message(
     message: str,
     system_prompt: str | None = None,
 ) -> AIResponse:
-    """Отправляет сообщение персонажу кейса."""
+    """Send message to case character."""
     return await send_case_message(
         case_id=case_id,
         channel="dialogue",
@@ -202,7 +201,7 @@ async def send_reviewer_message(
     message: str,
     system_prompt: str | None = None,
 ) -> AIResponse:
-    """Отправляет сообщение рецензенту кейса."""
+    """Send message to case reviewer."""
     return await send_case_message(
         case_id=case_id,
         channel="reviewer",
@@ -213,11 +212,12 @@ async def send_reviewer_message(
 
 
 def _get_provider_chain(case_id: str, channel: str) -> List[ProviderSettings]:
+    """Get provider chain for case and channel."""
     case_config: CaseProviderConfig = get_case_provider_config(case_id)
     try:
         provider_cfg = getattr(case_config, channel)
     except AttributeError as exc:
         raise ValueError(
-            f"Для кейса '{case_id}' не настроен канал провайдера '{channel}'"
+            f"Provider channel '{channel}' not configured for case '{case_id}'"
         ) from exc
     return provider_cfg.chain()
