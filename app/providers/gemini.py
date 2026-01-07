@@ -1,6 +1,6 @@
-"""
-Google Gemini провайдер для работы с Google Gemini API.
-Поддерживает мультимодальность (текст + аудио).
+"""Google Gemini provider for working with Google Gemini API.
+
+Supports multimodality (text + audio).
 """
 
 import asyncio
@@ -18,16 +18,15 @@ logger = logging.getLogger(__name__)
 
 
 class GeminiProvider(BaseAIProvider):
-    """Google Gemini провайдер с поддержкой аудио."""
+    """Google Gemini provider with audio support."""
     
     def __init__(self, api_key: str, model: str = "gemini-2.0-flash", storage=None):
-        """
-        Инициализация Gemini провайдера.
+        """Initialize Gemini provider.
         
         Args:
-            api_key: API ключ для Google Gemini
-            model: Модель для использования (по умолчанию gemini-2.0-flash)
-            storage: Хранилище для истории диалогов (опционально)
+            api_key: API key for Google Gemini.
+            model: Model to use (default gemini-2.0-flash).
+            storage: Storage for dialogue history (optional).
         """
         super().__init__(api_key, model, storage)
         genai.configure(api_key=api_key)
@@ -43,20 +42,20 @@ class GeminiProvider(BaseAIProvider):
         audio_bytes: Optional[BytesIO] = None,
         model_override: Optional[str] = None
     ) -> str:
-        """
-        Синхронная функция для запроса к Gemini API.
-        Возвращает текст ответа или кидает исключение.
+        """Synchronous function for Gemini API request.
+        
+        Returns response text or raises exception.
         """
         model = (model_override or self.model)
         
         model_obj = genai.GenerativeModel(model)
         
-        # Если есть аудиофайл, добавляем его в запрос
+        # If audio file present, add it to request
         if audio_bytes:
             audio_bytes.seek(0)
             audio_data = audio_bytes.read()
             
-            # Подготавливаем мультимодальный контент
+            # Prepare multimodal content
             contents = {
                 "parts": [
                     {
@@ -71,11 +70,11 @@ class GeminiProvider(BaseAIProvider):
             
             response = model_obj.generate_content(contents)
         else:
-            # Текстовый запрос (как обычно)
+            # Text request (as usual)
             response = model_obj.generate_content(messages)
         
         if not response.text:
-            raise ValueError("Пустой ответ от Gemini")
+            raise ValueError("Empty response from Gemini")
         
         return response.text
     
@@ -87,47 +86,46 @@ class GeminiProvider(BaseAIProvider):
         model_override: Optional[str] = None,
         audio_bytes: Optional[BytesIO] = None
     ) -> AIResponse:
-        """
-        Отправляет сообщение в Gemini и возвращает ответ.
+        """Send message to Gemini and return response.
         
         Args:
-            user_id: ID пользователя для ведения истории
-            message: Сообщение пользователя
-            system_prompt: Системный промпт (опционально)
-            model_override: Модель для использования (опционально)
-            audio_bytes: Аудиофайл в формате BytesIO (опционально)
+            user_id: User ID for history tracking.
+            message: User message.
+            system_prompt: System prompt (optional).
+            model_override: Model to use (optional).
+            audio_bytes: Audio file as BytesIO (optional).
             
         Returns:
-            AIResponse с ответом от Gemini
+            AIResponse with Gemini response.
         """
         try:
-            # Получаем историю разговора из storage или памяти
+            # Get conversation history from storage or memory
             history = await self.get_conversation_history(user_id)
             
-            # Если это первое сообщение и есть системный промпт
+            # If first message and system prompt exists
             if not history and system_prompt:
                 system_msg = AIMessage("system", system_prompt)
                 await self.add_message_to_history(user_id, system_msg)
                 history = await self.get_conversation_history(user_id)
             
-            # Добавляем сообщение пользователя в историю
+            # Add user message to history
             user_msg = AIMessage("user", message)
             await self.add_message_to_history(user_id, user_msg)
             
-            # Получаем обновлённую историю
+            # Get updated history
             history = await self.get_conversation_history(user_id)
             
-            # Конвертируем в формат Gemini
+            # Convert to Gemini format
             messages = self._convert_to_gemini_format(history)
             
-            # Выполняем запрос
+            # Execute request
             loop = asyncio.get_event_loop()
             assistant_content = await loop.run_in_executor(
                 self.executor,
                 lambda: self._ask_gemini(messages, audio_bytes, model_override),
             )
             
-            # Добавляем ответ ассистента в историю
+            # Add assistant response to history
             assistant_msg = AIMessage("assistant", assistant_content)
             await self.add_message_to_history(user_id, assistant_msg)
             
@@ -138,41 +136,40 @@ class GeminiProvider(BaseAIProvider):
             )
                 
         except Exception as e:
-            logger.error(f"Ошибка при обращении к Gemini API: {e}")
+            logger.error(f"Gemini API error: {e}")
             return AIResponse(
                 content="",
                 success=False,
-                error=f"Ошибка при обращении к Gemini API: {e}"
+                error=f"Gemini API error: {e}"
             )
     
     async def send_messages(self, user_id: int, messages: List[AIMessage]) -> AIResponse:
-        """
-        Отправляет список сообщений в Gemini.
+        """Send list of messages to Gemini.
         
         Args:
-            user_id: ID пользователя
-            messages: Список сообщений
+            user_id: User ID.
+            messages: List of messages.
             
         Returns:
-            AIResponse с ответом от Gemini
+            AIResponse with Gemini response.
         """
         try:
-            # Очищаем старую историю и сохраняем новые сообщения
+            # Clear old history and save new messages
             await self.clear_conversation(user_id)
             for msg in messages:
                 await self.add_message_to_history(user_id, msg)
             
-            # Конвертируем в формат Gemini
+            # Convert to Gemini format
             gemini_messages = self._convert_to_gemini_format(messages)
             
-            # Выполняем запрос
+            # Execute request
             loop = asyncio.get_event_loop()
             assistant_content = await loop.run_in_executor(
                 self.executor, 
                 lambda: self._ask_gemini(gemini_messages)
             )
             
-            # Добавляем ответ ассистента в историю
+            # Add assistant response to history
             assistant_msg = AIMessage("assistant", assistant_content)
             await self.add_message_to_history(user_id, assistant_msg)
             
@@ -183,19 +180,19 @@ class GeminiProvider(BaseAIProvider):
             )
                 
         except Exception as e:
-            logger.error(f"Ошибка при обращении к Gemini API: {e}")
+            logger.error(f"Gemini API error: {e}")
             return AIResponse(
                 content="",
                 success=False,
-                error=f"Ошибка при обращении к Gemini API: {e}"
+                error=f"Gemini API error: {e}"
             )
     
     def _convert_to_gemini_format(self, messages: List[AIMessage]) -> List[dict]:
-        """Конвертирует AIMessage в формат Gemini"""
+        """Convert AIMessage to Gemini format."""
         gemini_messages = []
         for msg in messages:
-            # Gemini не поддерживает "system" роль как в OpenAI
-            # Система указывается отдельно через system_instruction
+            # Gemini doesn't support "system" role like OpenAI
+            # System is specified separately via system_instruction
             if msg.role == "system":
                 continue
             

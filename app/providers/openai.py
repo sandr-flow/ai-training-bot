@@ -1,6 +1,4 @@
-"""
-OpenAI провайдер для работы с OpenAI API.
-"""
+"""OpenAI provider for working with OpenAI API."""
 
 import asyncio
 import logging
@@ -16,21 +14,20 @@ logger = logging.getLogger(__name__)
 
 
 class OpenAIProvider(BaseAIProvider):
-    """OpenAI провайдер."""
+    """OpenAI provider."""
     
     def __init__(self, api_key: str, model: str = "gpt-3.5-turbo", storage=None):
-        """
-        Инициализация OpenAI провайдера.
+        """Initialize OpenAI provider.
         
         Args:
-            api_key: API ключ для OpenAI
-            model: Модель для использования (по умолчанию gpt-3.5-turbo)
-            storage: Хранилище для истории диалогов (опционально)
+            api_key: API key for OpenAI.
+            model: Model to use (default gpt-3.5-turbo).
+            storage: Storage for dialogue history (optional).
         """
         super().__init__(api_key, model, storage)
         self.client = OpenAI(api_key=api_key)
         self.executor = ThreadPoolExecutor(max_workers=5)
-        # Кэш предпочтительного параметра токенов для модели: "max_tokens" или "max_completion_tokens"
+        # Cache of preferred token parameter for model: "max_tokens" or "max_completion_tokens"
         self._model_tokens_param: dict[str, str] = {}
     
     @property
@@ -38,12 +35,10 @@ class OpenAIProvider(BaseAIProvider):
         return ProviderType.OPENAI
     
     def _ask_gpt(self, messages: list, model_override: Optional[str] = None) -> Optional[str]:
-        """
-        Синхронная функция для запроса к OpenAI (как в вашем рабочем коде).
-        """
+        """Synchronous function for OpenAI API request."""
         model = (model_override or self.model)
-        # Явная ветка для семейств GPT-5: сначала без лимита (позволяем серверу решить),
-        # затем пробуем max_completion_tokens, и только потом общий авто-детект
+        # Explicit branch for GPT-5 family: first without limit (let server decide),
+        # then try max_completion_tokens, and only then general auto-detect
         model_lc = (model or "").lower()
         if model_lc.startswith("gpt-5"):
             try:
@@ -55,7 +50,7 @@ class OpenAIProvider(BaseAIProvider):
                 self._model_tokens_param[model] = "none"
                 return response.choices[0].message.content
             except Exception as e:
-                # Пробуем с max_completion_tokens
+                # Try with max_completion_tokens
                 try:
                     response = self.client.chat.completions.create(
                         model=model,
@@ -67,7 +62,7 @@ class OpenAIProvider(BaseAIProvider):
                     return response.choices[0].message.content
                 except Exception as e2:
                     logger.warning("OpenAI API gpt-5 branch fallback failed: %s", e2)
-                    # Падаем дальше на универсальную попытку/фолбэк
+                    # Fall through to universal attempt/fallback
 
         preferred = self._model_tokens_param.get(model)
 
@@ -87,21 +82,21 @@ class OpenAIProvider(BaseAIProvider):
                     reasoning_effort="low",
                 )
 
-        # Если предпочтение уже известно — используем его без пробного запроса
+        # If preference is already known, use it without trial request
         if preferred in {"max_tokens", "max_completion_tokens"}:
             try:
                 response = _call_with(preferred)
                 return response.choices[0].message.content
             except Exception as e:
-                # Сбрасываем предпочтение и перейдём к авто-детекту ниже
+                # Reset preference and fall through to auto-detect below
                 logger.warning(
-                    "Сброс кэша параметра токенов для модели %s из-за ошибки: %s",
+                    "Resetting token param cache for model %s due to error: %s",
                     model,
                     e,
                 )
                 self._model_tokens_param.pop(model, None)
 
-        # Авто-детект: сперва max_tokens, при 400 — переключаемся и кэшируем
+        # Auto-detect: first max_tokens, on 400 switch and cache
         try:
             response = _call_with("max_tokens")
             self._model_tokens_param[model] = "max_tokens"
@@ -113,7 +108,7 @@ class OpenAIProvider(BaseAIProvider):
                 return response.choices[0].message.content
             except Exception as e_second:
                 logger.error(
-                    "Ошибка при обращении к OpenAI API: first=%s; retry(max_completion_tokens)=%s",
+                    "OpenAI API error: first=%s; retry(max_completion_tokens)=%s",
                     e_first,
                     e_second,
                 )
@@ -126,38 +121,37 @@ class OpenAIProvider(BaseAIProvider):
         system_prompt: Optional[str] = None,
         model_override: Optional[str] = None
     ) -> AIResponse:
-        """
-        Отправляет сообщение в OpenAI и возвращает ответ.
+        """Send message to OpenAI and return response.
         
         Args:
-            user_id: ID пользователя для ведения истории
-            message: Сообщение пользователя
-            system_prompt: Системный промпт (опционально)
+            user_id: User ID for history tracking.
+            message: User message.
+            system_prompt: System prompt (optional).
             
         Returns:
-            AIResponse с ответом от OpenAI
+            AIResponse with OpenAI response.
         """
         try:
-            # Получаем историю разговора из storage или памяти
+            # Get conversation history from storage or memory
             history = await self.get_conversation_history(user_id)
             
-            # Если это первое сообщение и есть системный промпт
+            # If first message and system prompt exists
             if not history and system_prompt:
                 system_msg = AIMessage("system", system_prompt)
                 await self.add_message_to_history(user_id, system_msg)
                 history = await self.get_conversation_history(user_id)
             
-            # Добавляем сообщение пользователя в историю
+            # Add user message to history
             user_msg = AIMessage("user", message)
             await self.add_message_to_history(user_id, user_msg)
             
-            # Получаем обновлённую историю
+            # Get updated history
             history = await self.get_conversation_history(user_id)
             
-            # Конвертируем в формат OpenAI
+            # Convert to OpenAI format
             messages = self._convert_to_openai_format(history)
             
-            # Выполняем запрос
+            # Execute request
             loop = asyncio.get_event_loop()
             error_msg = None
             try:
@@ -166,12 +160,12 @@ class OpenAIProvider(BaseAIProvider):
                     lambda: self._ask_gpt(messages, model_override),
                 )
             except Exception as e:
-                logger.error(f"Ошибка при обращении к OpenAI API: {e}")
+                logger.error(f"OpenAI API error: {e}")
                 error_msg = str(e)
                 assistant_content = None
             
             if assistant_content:
-                # Добавляем ответ ассистента в историю
+                # Add assistant response to history
                 assistant_msg = AIMessage("assistant", assistant_content)
                 await self.add_message_to_history(user_id, assistant_msg)
                 
@@ -184,38 +178,37 @@ class OpenAIProvider(BaseAIProvider):
                 return AIResponse(
                     content="",
                     success=False,
-                    error=error_msg or "Пустой ответ от OpenAI"
+                    error=error_msg or "Empty response from OpenAI"
                 )
                 
         except Exception as e:
-            logger.error(f"Ошибка при обращении к OpenAI API: {e}")
+            logger.error(f"OpenAI API error: {e}")
             return AIResponse(
                 content="",
                 success=False,
-                error=f"Ошибка при обращении к OpenAI API: {e}"
+                error=f"OpenAI API error: {e}"
             )
     
     async def send_messages(self, user_id: int, messages: List[AIMessage]) -> AIResponse:
-        """
-        Отправляет список сообщений в OpenAI.
+        """Send list of messages to OpenAI.
         
         Args:
-            user_id: ID пользователя
-            messages: Список сообщений
+            user_id: User ID.
+            messages: List of messages.
             
         Returns:
-            AIResponse с ответом от OpenAI
+            AIResponse with OpenAI response.
         """
         try:
-            # Очищаем старую историю и сохраняем новые сообщения
+            # Clear old history and save new messages
             await self.clear_conversation(user_id)
             for msg in messages:
                 await self.add_message_to_history(user_id, msg)
             
-            # Конвертируем в формат OpenAI
+            # Convert to OpenAI format
             openai_messages = self._convert_to_openai_format(messages)
             
-            # Выполняем запрос
+            # Execute request
             loop = asyncio.get_event_loop()
             assistant_content = await loop.run_in_executor(
                 self.executor, 
@@ -224,7 +217,7 @@ class OpenAIProvider(BaseAIProvider):
             )
             
             if assistant_content:
-                # Добавляем ответ ассистента в историю
+                # Add assistant response to history
                 assistant_msg = AIMessage("assistant", assistant_content)
                 await self.add_message_to_history(user_id, assistant_msg)
                 
@@ -237,11 +230,11 @@ class OpenAIProvider(BaseAIProvider):
                 return AIResponse(
                     content="",
                     success=False,
-                    error="Пустой ответ от OpenAI"
+                    error="Empty response from OpenAI"
                 )
                 
         except Exception as e:
-            logger.error(f"Ошибка при обращении к OpenAI API: {e}")
+            logger.error(f"OpenAI API error: {e}")
             return AIResponse(
                 content="",
                 success=False,
@@ -249,12 +242,12 @@ class OpenAIProvider(BaseAIProvider):
             )
     
     def _convert_to_openai_format(self, messages: List[AIMessage]) -> List[dict]:
-        """Конвертирует AIMessage в формат OpenAI"""
+        """Convert AIMessage to OpenAI format."""
         return [
             {"role": msg.role, "content": msg.content}
             for msg in messages
         ]
 
 
-# Удобные алиасы для обратной совместимости
+# Convenient aliases for backwards compatibility
 OpenAIChat = OpenAIProvider
