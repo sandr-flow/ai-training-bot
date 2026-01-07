@@ -1,20 +1,20 @@
-"""
-Точка входа бота с поддержкой polling и webhook.
+"""Bot entry point supporting polling and webhook.
 
-Что делает:
-- Загружает конфиг из .env (pydantic-settings).
-- Настраивает логирование.
-- Поднимает метрики Prometheus на отдельном порту.
-- Инициализирует планировщик APScheduler (позже добавим задания/рассылки).
-- Создаёт Bot/Dispatcher/Router (aiogram v3) и обрабатывает /start.
-- Запускает polling (dev) или webhook (production).
-- Graceful shutdown для zero-downtime deploys.
+What it does:
+- Loads config from .env (pydantic-settings).
+- Configures logging.
+- Starts Prometheus metrics on a separate port.
+- Initializes APScheduler (jobs/newsletters to be added later).
+- Creates Bot/Dispatcher/Router (aiogram v3) and handles /start.
+- Starts polling (dev) or webhook (production).
+- Graceful shutdown for zero-downtime deploys.
 """
 
 import asyncio
 import logging
 import signal
 from contextlib import asynccontextmanager
+from typing import Optional
 
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
@@ -34,13 +34,14 @@ from app.handlers.nav import router as nav_router
 from app.handlers.rating import router as rating_router
 from app.handlers.help import router as help_router
 from app.handlers.fallback import router as fallback_router
-from app.services.auth import run_migrations, normalize_db_url
+from app.services.auth import run_migrations
+from app.db import db, normalize_db_url
 from app.services.ai_service import initialize_ai_providers
 from app.middlewares.errors import ErrorsMiddleware
 from app.middlewares.roles import RolesMiddleware
 
-# Импортируем экспортёр (используем его _export_once и настройки)
-# Временно отключено, чтобы избежать проблем с подключением к Google OAuth
+# Import exporter (use its _export_once and config)
+# Temporarily disabled to avoid Google OAuth connection issues
 # try:
 #     from standalone.db_to_sheets import ExportSettings, _export_once as export_once
 # except Exception:
@@ -50,22 +51,22 @@ ExportSettings = None  # type: ignore
 export_once = None  # type: ignore
 
 # -----------------------------
-# Конфигурация приложения загружается из app/config/settings.py
+# App configuration loaded from app/config/settings.py
 # -----------------------------
 
 
 # -----------------------------
-# Метрики Prometheus импортируются из app/metrics.py
+# Prometheus metrics imported from app/metrics.py
 # -----------------------------
 
 
 # -----------------------------
-# Роутеры: все хэндлеры вынесены в app/handlers/auth.py
+# Routers: all handlers moved to app/handlers/auth.py etc.
 # -----------------------------
 
 
 # -----------------------------
-# Глобальные переменные для graceful shutdown
+# Global variables for graceful shutdown
 # -----------------------------
 shutdown_event = asyncio.Event()
 
@@ -74,24 +75,24 @@ shutdown_event = asyncio.Event()
 # Health check endpoint
 # -----------------------------
 async def health_check(request: web.Request) -> web.Response:
-    """Проверка здоровья приложения для Amvera."""
+    """Health check for Amvera."""
     return web.Response(text="OK", status=200)
 
 
 # -----------------------------
-# Инициализация и запуск приложения
+# Application initialization and startup
 # -----------------------------
 async def main() -> None:
     settings = Settings()
 
-    # 1) Логирование (просто и понятно; позже можно перейти на JSON-логирование)
+    # 1) Logging (simple and clear; can switch to JSON later)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     )
     logger = logging.getLogger("bot")
 
-    # 2) Sentry (если указан DSN)
+    # 2) Sentry (if DSN provided)
     if settings.SENTRY_DSN:
         try:
             import sentry_sdk
@@ -99,42 +100,48 @@ async def main() -> None:
             sentry_sdk.init(
                 dsn=settings.SENTRY_DSN,
                 environment=settings.SENTRY_ENV,
-                # Трейсинг можно включить позже; держим выключенным для 80/20
+                # Tracing can be enabled later; kept off for 80/20
                 traces_sample_rate=0.0,
             )
-            logger.info("Sentry инициализирован")
+            logger.info("Sentry initialized")
         except Exception as e:
-            logger.warning("Не удалось инициализировать Sentry: %s", e)
+            logger.warning("Failed to initialize Sentry: %s", e)
 
-    # Применение миграций БД (если DATABASE_URL задан)
+    # Database migrations (if DATABASE_URL is set)
     if settings.DATABASE_URL:
-        logger.info("📊 БД конфигурация:")
+        logger.info("📊 DB Configuration:")
         logger.info("  DATABASE_URL: %s", settings.DATABASE_URL.split('@')[1] if '@' in settings.DATABASE_URL else settings.DATABASE_URL)
         run_migrations(logger, normalize_db_url(settings.DATABASE_URL))
+        
+        # Initialize centralized connection pool
+        if await db.connect(settings.DATABASE_URL):
+            logger.info("✅ Centralized database pool connected")
+        else:
+            logger.error("❌ Failed to connect to DB")
     else:
-        logger.warning("⚠️  DATABASE_URL не задан → используется in-memory хранилище (данные теряются при перезапуске)")
+        logger.warning("⚠️  DATABASE_URL not set → using in-memory storage (data lost on restart)")
     
-    # Инициализация AI провайдеров
+    # Initialize AI providers
     initialize_ai_providers()
     
-    # Выбор FSM storage: PostgreSQL если есть DATABASE_URL, иначе Memory
-    if settings.DATABASE_URL:
-        fsm_storage = PostgresFSMStorage(settings.DATABASE_URL)
-        logger.info("✅ PostgresFSMStorage: состояния FSM сохраняются в БД")
+    # Select FSM storage: PostgreSQL if DATABASE_URL present, else Memory
+    if settings.DATABASE_URL and db.is_connected:
+        fsm_storage = PostgresFSMStorage()
+        logger.info("✅ PostgresFSMStorage: FSM states saved to DB")
     else:
         fsm_storage = MemoryStorage()
-        logger.info("⚠️  MemoryStorage: состояния FSM в памяти (потеряются при перезапуске)")
+        logger.info("⚠️  MemoryStorage: FSM states in memory (lost on restart)")
 
-    # 3) Метрики Prometheus (поднимаем легкий HTTP-сервер на отдельном порту)
+    # 3) Prometheus metrics (start light HTTP server on separate port)
     try:
         start_metrics(settings.METRICS_PORT)
-        logger.info("Метрики Prometheus доступны на http://localhost:%d/", settings.METRICS_PORT)
+        logger.info("Prometheus metrics available at http://localhost:%d/", settings.METRICS_PORT)
     except Exception as e:
-        logger.warning("Не удалось запустить сервер метрик: %s", e)
+        logger.warning("Failed to start metrics server: %s", e)
 
-    # 4) Планировщик задач (рассылки и периодические задания)
+    # 4) Task scheduler (newsletters and periodic jobs)
     scheduler = AsyncIOScheduler(timezone=settings.APSCHEDULER_TIMEZONE)
-    # Фоновый экспорт в Google Sheets (временно отключен)
+    # Background export to Google Sheets (temporarily disabled)
     # if settings.SHEETS_EXPORT_ENABLED and ExportSettings and export_once:
     #     try:
     #         export_settings = ExportSettings()
@@ -144,18 +151,18 @@ async def main() -> None:
     #                 await export_once(export_settings)
     #             except Exception as e:
     #                 logger = logging.getLogger("sheets_export")
-    #                 logger.warning(f"Ошибка фонового экспорта: {e}")
-    #         # Первый запуск сразу после старта
+    #                 logger.warning(f"Background export error: {e}")
+    #         # First run immediately after start
     #         asyncio.create_task(export_job())
-    #         # Периодический запуск через APScheduler
+    #         # Periodic run via APScheduler
     #         scheduler.add_job(export_job, "interval", seconds=interval, id="sheets_export")
     #     except Exception as e:
     #         logger = logging.getLogger("sheets_export")
-    #         logger.warning(f"Экспортёр Google Sheets не инициализирован: {e}")
+    #         logger.warning(f"Google Sheets exporter not initialized: {e}")
     scheduler.start()
-    logger.info("Планировщик APScheduler запущен")
+    logger.info("APScheduler started")
 
-    # 5) Инициализация aiogram (Bot, Dispatcher, Routers)
+    # 5) aiogram initialization (Bot, Dispatcher, Routers)
     bot = Bot(token=settings.BOT_TOKEN)
     dp = Dispatcher(storage=fsm_storage)
     # Global middlewares: errors and roles context
@@ -167,7 +174,7 @@ async def main() -> None:
     dp.callback_query.outer_middleware(ErrorsMiddleware())
     dp.callback_query.outer_middleware(RolesMiddleware())
 
-    # Подключаем роутеры
+    # Connect routers
     dp.include_router(auth_router)
     dp.include_router(help_router)
     dp.include_router(case_fb_employee_router)
@@ -175,12 +182,12 @@ async def main() -> None:
     dp.include_router(case_career_dialog_router)
     dp.include_router(nav_router)
     dp.include_router(rating_router)
-    # Должен идти последним: catch-all хэндлеры
+    # Must be last: catch-all handlers
     dp.include_router(fallback_router)
 
-    # Обработчик сигналов для graceful shutdown
+    # Signal handler for graceful shutdown
     def handle_signal(signum, frame):
-        logger.info(f"Получен сигнал {signum}, запуск graceful shutdown...")
+        logger.info(f"Received signal {signum}, starting graceful shutdown...")
         shutdown_event.set()
 
     signal.signal(signal.SIGTERM, handle_signal)
@@ -189,55 +196,55 @@ async def main() -> None:
     try:
         if settings.WEBHOOK_ENABLED and settings.WEBHOOK_HOST:
             # WEBHOOK MODE (Production)
-            logger.info("Запуск в режиме webhook")
+            logger.info("Starting in webhook mode")
             
-            # Устанавливаем webhook
+            # Set webhook
             webhook_url = f"{settings.WEBHOOK_HOST.rstrip('/')}{settings.WEBHOOK_PATH}"
             await bot.set_webhook(
                 url=webhook_url,
                 allowed_updates=dp.resolve_used_update_types(),
-                drop_pending_updates=False,  # Не теряем сообщения при деплое
+                drop_pending_updates=False,  # Don't lose messages on deploy
             )
-            logger.info(f"Webhook установлен: {webhook_url}")
+            logger.info(f"Webhook set: {webhook_url}")
 
-            # Создаём aiohttp приложение
+            # Create aiohttp app
             app = web.Application()
             
-            # Добавляем health check endpoint
+            # Add health check endpoint
             app.router.add_get("/health", health_check)
-            app.router.add_get("/", health_check)  # Для проверки доступности
+            app.router.add_get("/", health_check)  # For availability check
             
-            # Настраиваем webhook handler
+            # Configure webhook handler
             webhook_handler = SimpleRequestHandler(
                 dispatcher=dp,
                 bot=bot,
             )
             webhook_handler.register(app, path=settings.WEBHOOK_PATH)
             
-            # Запускаем сервер
+            # Start server
             runner = web.AppRunner(app)
             await runner.setup()
             site = web.TCPSite(runner, "0.0.0.0", settings.WEBHOOK_PORT)
             await site.start()
             
-            logger.info(f"Webhook сервер запущен на порту {settings.WEBHOOK_PORT}")
-            logger.info(f"Health check доступен на http://0.0.0.0:{settings.WEBHOOK_PORT}/health")
+            logger.info(f"Webhook server started on port {settings.WEBHOOK_PORT}")
+            logger.info(f"Health check available at http://0.0.0.0:{settings.WEBHOOK_PORT}/health")
             
-            # Ждём сигнала остановки
+            # Wait for stop signal
             await shutdown_event.wait()
             
-            logger.info("Начинаем graceful shutdown...")
+            logger.info("Starting graceful shutdown...")
             await runner.cleanup()
             await bot.delete_webhook(drop_pending_updates=False)
             
         else:
             # POLLING MODE (Development)
-            logger.info("Запуск в режиме polling (dev)")
+            logger.info("Starting in polling mode (dev)")
             
-            # Удаляем webhook если был установлен
+            # Delete webhook if set
             await bot.delete_webhook(drop_pending_updates=False)
             
-            # Запускаем polling с graceful shutdown
+            # Start polling with graceful shutdown
             polling_task = asyncio.create_task(
                 dp.start_polling(
                     bot,
@@ -245,14 +252,14 @@ async def main() -> None:
                 )
             )
             
-            # Ждём сигнала остановки
+            # Wait for stop signal
             shutdown_task = asyncio.create_task(shutdown_event.wait())
             done, pending = await asyncio.wait(
                 [polling_task, shutdown_task],
                 return_when=asyncio.FIRST_COMPLETED
             )
             
-            # Отменяем оставшиеся задачи
+            # Cancel remaining tasks
             for task in pending:
                 task.cancel()
                 try:
@@ -260,26 +267,31 @@ async def main() -> None:
                 except asyncio.CancelledError:
                     pass
                     
-            logger.info("Polling остановлен")
+            logger.info("Polling stopped")
             
     finally:
-        # Корректное завершение при остановке
-        logger.info("Завершение работы компонентов...")
+        # Proper cleanup on stop
+        logger.info("Shutting down components...")
         scheduler.shutdown(wait=False)
         try:
             await dp.storage.close()
         except Exception as e:
-            logger.warning(f"Ошибка при закрытии storage: {e}")
+            logger.warning(f"Error closing storage: {e}")
         try:
             await bot.session.close()
         except Exception as e:
-            logger.warning(f"Ошибка при закрытии bot session: {e}")
-        logger.info("Бот остановлен")
+            logger.warning(f"Error closing bot session: {e}")
+        # Close centralized database pool
+        try:
+            await db.disconnect()
+        except Exception as e:
+            logger.warning(f"Error closing database pool: {e}")
+        logger.info("Bot stopped")
 
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
     except (KeyboardInterrupt, SystemExit):
-        # Нормальное завершение по Ctrl+C / сигналы ОС
+        # Normal exit via Ctrl+C / OS signals
         pass
