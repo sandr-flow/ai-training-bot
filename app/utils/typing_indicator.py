@@ -1,6 +1,4 @@
-"""
-Утилиты для индикаторов загрузки и "печатания" персонажей.
-"""
+"""Utilities for loading indicators and character "typing" effects."""
 
 import asyncio
 from aiogram.types import Message
@@ -8,7 +6,7 @@ from aiogram import Bot
 
 
 class TypingIndicator:
-    """Класс для управления индикаторами загрузки."""
+    """Class for managing loading indicators."""
     
     def __init__(self, bot: Bot, chat_id: int):
         self.bot = bot
@@ -16,7 +14,7 @@ class TypingIndicator:
         self.indicator_message = None
         
     async def show_character_typing(self, character_name: str, character_emoji: str = "💬") -> None:
-        """Показывает индикатор что персонаж думает."""
+        """Show indicator that character is thinking."""
         try:
             typing_text = f"{character_emoji} **{character_name} думает...**"
             self.indicator_message = await self.bot.send_message(
@@ -25,11 +23,11 @@ class TypingIndicator:
                 parse_mode="Markdown"
             )
         except Exception:
-            # Если не удалось показать индикатор - не критично
+            # If failed to show indicator - not critical
             pass
     
     async def show_character_listening(self, character_name: str, character_emoji: str = "🎧") -> None:
-        """Показывает индикатор что персонаж слушает аудио."""
+        """Show indicator that character is listening to audio."""
         try:
             listening_text = f"{character_emoji} **{character_name} слушает аудио...**"
             self.indicator_message = await self.bot.send_message(
@@ -38,11 +36,11 @@ class TypingIndicator:
                 parse_mode="Markdown"
             )
         except Exception:
-            # Если не удалось показать индикатор - не критично
+            # If failed to show indicator - not critical
             pass
     
     async def show_analysis_indicator(self) -> None:
-        """Показывает индикатор анализа диалога."""
+        """Show dialogue analysis indicator."""
         try:
             analysis_text = "🔍 **Анализирую диалог...**\n\n⏳ Это займет несколько секунд"
             self.indicator_message = await self.bot.send_message(
@@ -51,11 +49,11 @@ class TypingIndicator:
                 parse_mode="Markdown"
             )
         except Exception:
-            # Если не удалось показать индикатор - не критично
+            # If failed to show indicator - not critical
             pass
     
     async def hide_indicator(self) -> None:
-        """Скрывает индикатор загрузки."""
+        """Hide loading indicator."""
         if self.indicator_message:
             try:
                 await self.bot.delete_message(
@@ -63,7 +61,7 @@ class TypingIndicator:
                     message_id=self.indicator_message.message_id
                 )
             except Exception:
-                # Сообщение уже удалено или недоступно - игнорируем
+                # Message already deleted or unavailable - ignore
                 pass
             finally:
                 self.indicator_message = None
@@ -77,34 +75,34 @@ async def with_typing_indicator(
     async_operation
 ) -> any:
     """
-    Выполняет асинхронную операцию с индикатором размышлений персонажа.
+    Execute asynchronous operation with character thinking indicator.
     
     Args:
-        bot: Экземпляр бота
-        chat_id: ID чата
-        character_name: Имя персонажа
-        character_emoji: Эмодзи персонажа
-        async_operation: Асинхронная функция для выполнения
+        bot: Bot instance
+        chat_id: Chat ID
+        character_name: Character name
+        character_emoji: Character emoji
+        async_operation: Async function to execute
     
     Returns:
-        Результат выполнения async_operation
+        Result of async_operation execution
     """
     indicator = TypingIndicator(bot, chat_id)
     
     try:
-        # Показываем индикатор размышлений
+        # Show thinking indicator
         await indicator.show_character_typing(character_name, character_emoji)
         
-        # Небольшая задержка для визуального эффекта
+        # Small delay for visual effect
         await asyncio.sleep(0.5)
         
-        # Выполняем операцию
+        # Execute operation
         result = await async_operation()
         
         return result
         
     finally:
-        # Всегда скрываем индикатор
+        # Always hide indicator
         await indicator.hide_indicator()
 
 
@@ -116,34 +114,34 @@ async def with_listening_indicator(
     async_operation
 ) -> any:
     """
-    Выполняет асинхронную операцию с индикатором прослушивания аудио персонажем.
+    Execute asynchronous operation with character listening audio indicator.
     
     Args:
-        bot: Экземпляр бота
-        chat_id: ID чата
-        character_name: Имя персонажа
-        character_emoji: Эмодзи персонажа
-        async_operation: Асинхронная функция для выполнения
+        bot: Bot instance
+        chat_id: Chat ID
+        character_name: Character name
+        character_emoji: Character emoji
+        async_operation: Async function to execute
     
     Returns:
-        Результат выполнения async_operation
+        Result of async_operation execution
     """
     indicator = TypingIndicator(bot, chat_id)
     
     try:
-        # Показываем индикатор прослушивания
+        # Show listening indicator
         await indicator.show_character_listening(character_name, character_emoji)
         
-        # Небольшая задержка для визуального эффекта
+        # Small delay for visual effect
         await asyncio.sleep(0.3)
         
-        # Выполняем операцию
+        # Execute operation
         result = await async_operation()
         
         return result
         
     finally:
-        # Всегда скрываем индикатор
+        # Always hide indicator
         await indicator.hide_indicator()
 
 
@@ -153,30 +151,30 @@ async def with_analysis_indicator(
     async_operation
 ) -> any:
     """
-    Выполняет асинхронную операцию с индикатором анализа.
+    Execute asynchronous operation with analysis indicator.
     
     Args:
-        bot: Экземпляр бота
-        chat_id: ID чата
-        async_operation: Асинхронная функция для выполнения
+        bot: Bot instance
+        chat_id: Chat ID
+        async_operation: Async function to execute
     
     Returns:
-        Результат выполнения async_operation
+        Result of async_operation execution
     """
     indicator = TypingIndicator(bot, chat_id)
     
     try:
-        # Показываем индикатор анализа
+        # Show analysis indicator
         await indicator.show_analysis_indicator()
         
-        # Небольшая задержка для визуального эффекта
+        # Small delay for visual effect
         await asyncio.sleep(0.8)
         
-        # Выполняем операцию
+        # Execute operation
         result = await async_operation()
         
         return result
         
     finally:
-        # Всегда скрываем индикатор
+        # Always hide indicator
         await indicator.hide_indicator()

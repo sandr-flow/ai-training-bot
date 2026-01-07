@@ -1,3 +1,1 @@
-"""
-Утилиты для улучшения пользовательского опыта.
-"""
+"""Utilities for improving user experience."""
