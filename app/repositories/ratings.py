@@ -1,21 +1,13 @@
+"""Repository for working with user ratings and comments."""
+
 from __future__ import annotations
 
-from typing import Optional, Dict, Any
+import logging
+from typing import Optional, Dict
 
-from app.config.settings import Settings
-from app.services.auth import normalize_db_url
+from app.db import db
 
-
-async def _connect():
-    settings = Settings()
-    if not settings.DATABASE_URL:
-        return None
-    import asyncpg  # локальный импорт, чтобы избежать импорта если не используется
-
-    url = normalize_db_url(settings.DATABASE_URL)
-    conn = await asyncpg.connect(url, timeout=10)
-    return conn
-
+logger = logging.getLogger(__name__)
 
 RATING_QUESTIONS = [
     "overall_impression",
@@ -25,78 +17,114 @@ RATING_QUESTIONS = [
 
 
 async def upsert_rating(user_id: int, question: str, rating: int) -> None:
+    """Save or update user rating for a question.
+    
+    Args:
+        user_id: Telegram user ID.
+        question: Question key from RATING_QUESTIONS.
+        rating: Rating value (1-5).
+        
+    Raises:
+        ValueError: If question is not in allowed list.
+    """
     if question not in RATING_QUESTIONS:
-        raise ValueError("Unknown rating question")
-    conn = await _connect()
-    if conn is None:
-        return None
+        raise ValueError(f"Unknown rating question: {question}")
+    
+    if not db.is_connected:
+        return
+    
     try:
-        await conn.execute(
+        await db.execute(
             """
-            insert into bot_ratings (user_id, question, rating)
-            values ($1, $2, $3)
-            on conflict (user_id, question) do update
-            set rating = excluded.rating, updated_at = now()
+            INSERT INTO bot_ratings (user_id, question, rating)
+            VALUES ($1, $2, $3)
+            ON CONFLICT (user_id, question) DO UPDATE
+            SET rating = excluded.rating, updated_at = now()
             """,
             user_id,
             question,
             rating,
         )
-    finally:
-        await conn.close()
+    except Exception as e:
+        logger.error(f"Error saving rating for {user_id}: {e}")
+        raise
 
 
 async def get_user_ratings(user_id: int) -> Dict[str, int]:
-    conn = await _connect()
-    if conn is None:
+    """Get all ratings for a user.
+    
+    Args:
+        user_id: Telegram user ID.
+        
+    Returns:
+        Dictionary {question: rating}.
+    """
+    if not db.is_connected:
         return {}
+    
     try:
-        rows = await conn.fetch(
+        rows = await db.fetch(
             """
-            select question, rating
-            from bot_ratings
-            where user_id = $1
+            SELECT question, rating
+            FROM bot_ratings
+            WHERE user_id = $1
             """,
             user_id,
         )
         return {str(r["question"]): int(r["rating"]) for r in rows}
-    finally:
-        await conn.close()
+    except Exception as e:
+        logger.error(f"Error getting ratings for {user_id}: {e}")
+        return {}
 
 
 async def get_user_rating_for_question(user_id: int, question: str) -> Optional[int]:
-    conn = await _connect()
-    if conn is None:
+    """Get user rating for a specific question.
+    
+    Args:
+        user_id: Telegram user ID.
+        question: Question key.
+        
+    Returns:
+        Rating value or None.
+    """
+    if not db.is_connected:
         return None
+    
     try:
-        row = await conn.fetchrow(
+        row = await db.fetchrow(
             """
-            select rating
-            from bot_ratings
-            where user_id = $1 and question = $2
+            SELECT rating
+            FROM bot_ratings
+            WHERE user_id = $1 AND question = $2
             """,
             user_id,
             question,
         )
         return int(row["rating"]) if row else None
-    finally:
-        await conn.close()
-
+    except Exception as e:
+        logger.error(f"Error getting rating {question} for {user_id}: {e}")
+        return None
 
 
 async def insert_rating_comment(user_id: int, comment: str) -> None:
-    """Добавляет новый текстовый комментарий; не перезаписывает существующие."""
-    conn = await _connect()
-    if conn is None:
-        return None
+    """Add a new text comment. Does not overwrite existing ones.
+    
+    Args:
+        user_id: Telegram user ID.
+        comment: Comment text.
+    """
+    if not db.is_connected:
+        return
+    
     try:
-        await conn.execute(
+        await db.execute(
             """
-            insert into rating_comments (user_id, comment)
-            values ($1, $2)
+            INSERT INTO rating_comments (user_id, comment)
+            VALUES ($1, $2)
             """,
             user_id,
             comment,
         )
-    finally:
-        await conn.close()
+    except Exception as e:
+        logger.error(f"Error saving comment for {user_id}: {e}")
+        raise
