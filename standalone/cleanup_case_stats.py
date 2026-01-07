@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Удаление статистики по указанным case_id из таблицы case_stats.
+Deleting statistics for specified case_ids from case_stats table.
 
-Использование:
+Usage:
   python standalone/cleanup_case_stats.py ai_demo another_case
-  python standalone/cleanup_case_stats.py --yes ai_demo another_case   # без подтверждения
-  python standalone/cleanup_case_stats.py --show ai_demo another_case  # только показать количество к удалению
+  python standalone/cleanup_case_stats.py --yes ai_demo another_case   # without confirmation
+  python standalone/cleanup_case_stats.py --show ai_demo another_case  # show count to delete only
 """
 
 import asyncio
@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 from typing import List
 
-# Добавляем корень проекта в PYTHONPATH
+# Add project root to PYTHONPATH
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
@@ -31,10 +31,10 @@ def _get_database_url() -> str | None:
 
 
 async def delete_case_stats(case_ids: List[str]) -> int:
-    """Удаляет записи из case_stats для указанных case_id. Возвращает кол-во удалённых строк."""
+    """Deletes records from case_stats for specified case_ids. Returns number of deleted rows."""
     database_url = _get_database_url()
     if not database_url:
-        print("❌ DATABASE_URL не настроен в .env файле")
+        print("❌ DATABASE_URL not set in .env file")
         return 0
 
     url = normalize_db_url(database_url)
@@ -43,7 +43,7 @@ async def delete_case_stats(case_ids: List[str]) -> int:
     try:
         conn = await asyncpg.connect(url, timeout=10)
 
-        # Посчитаем, сколько будет удалено
+        # Count how many will be deleted
         to_delete = await conn.fetchval(
             """
             SELECT COUNT(*)
@@ -54,7 +54,7 @@ async def delete_case_stats(case_ids: List[str]) -> int:
         )
 
         if to_delete == 0:
-            print("ℹ️  Записей для удаления не найдено")
+            print("ℹ️  No records found for deletion")
             return 0
 
         result = await conn.execute(
@@ -64,7 +64,7 @@ async def delete_case_stats(case_ids: List[str]) -> int:
             """,
             case_ids,
         )
-        # asyncpg возвращает строку вида "DELETE <n>"
+        # asyncpg returns string like "DELETE <n>"
         deleted = int(result.split()[-1]) if result else 0
         return deleted
     finally:
@@ -75,7 +75,7 @@ async def delete_case_stats(case_ids: List[str]) -> int:
 async def count_case_stats(case_ids: List[str]) -> int:
     database_url = _get_database_url()
     if not database_url:
-        print("❌ DATABASE_URL не настроен в .env файле")
+        print("❌ DATABASE_URL not set in .env file")
         return 0
     url = normalize_db_url(database_url)
     conn: asyncpg.Connection | None = None
@@ -97,12 +97,12 @@ async def count_case_stats(case_ids: List[str]) -> int:
 def print_usage() -> None:
     print(
         """
-Удаление статистики по указанным case_id из case_stats.
+Deleting statistics for specified case_ids from case_stats table.
 
-Использование:
+Usage:
   python standalone/cleanup_case_stats.py ai_demo another_case
-  python standalone/cleanup_case_stats.py --yes ai_demo another_case   # без подтверждения
-  python standalone/cleanup_case_stats.py --show ai_demo another_case  # только показать количество к удалению
+  python standalone/cleanup_case_stats.py --yes ai_demo another_case   # without confirmation
+  python standalone/cleanup_case_stats.py --show ai_demo another_case  # show count to delete only
 """.strip()
     )
 
@@ -124,28 +124,26 @@ async def main() -> None:
 
     case_ids = args
     if not case_ids:
-        print("❌ Не указаны case_id")
+        print("❌ case_ids not specified")
         print_usage()
         return
 
     total = await count_case_stats(case_ids)
-    print(f"📊 Найдено записей к удалению: {total}")
+    print(f"📊 Found records to delete: {total}")
     if show_only or total == 0:
         return
 
     if confirm:
         answer = input(
-            f"⚠️  Удалить {total} записей из case_stats для case_id={case_ids}? (yes/no): "
+            f"⚠️  Delete {total} records from case_stats for case_id={case_ids}? (yes/no): "
         ).strip().lower()
         if answer != "yes":
-            print("Операция отменена")
+            print("Operation cancelled")
             return
 
     deleted = await delete_case_stats(case_ids)
-    print(f"✅ Удалено записей: {deleted}")
+    print(f"✅ Deleted records: {deleted}")
 
 
 if __name__ == "__main__":
     asyncio.run(main())
-
-

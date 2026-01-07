@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-Проверка здоровья БД после миграций.
-Скрипт проверяет:
-1. Подключение к БД
-2. Наличие всех обязательных таблиц
-3. Версию миграций Alembic
-4. Корректность структуры таблиц
-5. Работоспособность основных операций
+Database health check after migrations.
+Checks:
+1. Database connection
+2. Presence of all required tables
+3. Alembic migration version
+4. Table structure correctness
+5. Basic operations functionality
 
-Использование:
+Usage:
     python standalone/check_db_health.py
 """
 
@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Any
 
-# Добавляем корень проекта в PYTHONPATH
+# Add project root to PYTHONPATH
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
@@ -30,9 +30,9 @@ load_dotenv()
 
 
 class DatabaseHealthChecker:
-    """Проверка здоровья базы данных."""
+    """Database health checker."""
     
-    # Обязательные таблицы для работы бота
+    # Required tables for bot operation
     REQUIRED_TABLES = [
         'authorized_users',
         'bot_ratings',
@@ -44,7 +44,7 @@ class DatabaseHealthChecker:
         'rating_comments',
     ]
     
-    # Ожидаемая структура ключевых таблиц
+    # Expected structure of key tables
     EXPECTED_COLUMNS = {
         'authorized_users': ['user_id', 'role', 'created_at'],
         'bot_ratings': ['user_id', 'question', 'rating', 'updated_at'],
@@ -61,28 +61,28 @@ class DatabaseHealthChecker:
         self.success = []
     
     async def connect(self) -> bool:
-        """Подключение к БД."""
+        """Connect to database."""
         database_url = os.getenv("DATABASE_URL")
         if not database_url:
-            self.errors.append("❌ DATABASE_URL не задана в .env")
+            self.errors.append("❌ DATABASE_URL not set in .env")
             return False
         
         try:
             url = normalize_db_url(database_url)
-            print(f"🔗 Подключение к БД...")
+            print(f"🔗 Connecting to DB...")
             self.conn = await asyncpg.connect(url, timeout=10)
-            self.success.append("✅ Подключение к БД установлено")
+            self.success.append("✅ DB connection established")
             return True
         except asyncpg.PostgresConnectionError as e:
-            self.errors.append(f"❌ Не удалось подключиться к БД: {e}")
+            self.errors.append(f"❌ Failed to connect to DB: {e}")
             return False
         except Exception as e:
-            self.errors.append(f"❌ Ошибка подключения: {e}")
+            self.errors.append(f"❌ Connection error: {e}")
             return False
     
     async def check_tables_exist(self) -> bool:
-        """Проверка наличия всех обязательных таблиц."""
-        print(f"\n📋 Проверка наличия таблиц...")
+        """Check presence of all required tables."""
+        print(f"\n📋 Checking tables presence...")
         
         query = """
         SELECT tablename 
@@ -98,50 +98,50 @@ class DatabaseHealthChecker:
             missing_tables = []
             for table in self.REQUIRED_TABLES:
                 if table in existing_tables:
-                    self.success.append(f"  ✅ Таблица '{table}' существует")
+                    self.success.append(f"  ✅ Table '{table}' exists")
                 else:
                     missing_tables.append(table)
-                    self.errors.append(f"  ❌ Таблица '{table}' НЕ НАЙДЕНА")
+                    self.errors.append(f"  ❌ Table '{table}' NOT FOUND")
             
             if missing_tables:
-                self.errors.append(f"❌ Отсутствуют таблицы: {', '.join(missing_tables)}")
+                self.errors.append(f"❌ Missing tables: {', '.join(missing_tables)}")
                 return False
             
-            self.success.append(f"✅ Все {len(self.REQUIRED_TABLES)} обязательных таблиц найдены")
+            self.success.append(f"✅ All {len(self.REQUIRED_TABLES)} required tables found")
             return True
             
         except Exception as e:
-            self.errors.append(f"❌ Ошибка при проверке таблиц: {e}")
+            self.errors.append(f"❌ Error checking tables: {e}")
             return False
     
     async def check_alembic_version(self) -> bool:
-        """Проверка версии миграций Alembic."""
-        print(f"\n🔍 Проверка версии миграций...")
+        """Check Alembic migration version."""
+        print(f"\n🔍 Checking migration version...")
         
         try:
             query = "SELECT version_num FROM alembic_version"
             rows = await self.conn.fetch(query)
             
             if not rows:
-                self.errors.append("❌ Таблица alembic_version пуста - миграции не применены!")
+                self.errors.append("❌ Table alembic_version is empty - migrations not applied!")
                 return False
             
             version = rows[0]['version_num']
-            self.success.append(f"✅ Версия миграций: {version}")
+            self.success.append(f"✅ Migration version: {version}")
             
-            # Проверяем что это не самая первая миграция (должна быть актуальная)
+            # Check strictly that this is not the very first migration (should be current)
             if len(version) < 12:
-                self.warnings.append(f"⚠️  Подозрительная версия миграции: {version}")
+                self.warnings.append(f"⚠️  Suspicious migration version: {version}")
             
             return True
             
         except Exception as e:
-            self.errors.append(f"❌ Ошибка при проверке версии: {e}")
+            self.errors.append(f"❌ Error checking version: {e}")
             return False
     
     async def check_table_structure(self) -> bool:
-        """Проверка структуры ключевых таблиц."""
-        print(f"\n🏗️  Проверка структуры таблиц...")
+        """Check structure of key tables."""
+        print(f"\n🏗️  Checking table structure...")
         
         all_ok = True
         
@@ -160,63 +160,63 @@ class DatabaseHealthChecker:
                 missing_columns = [col for col in expected_columns if col not in existing_columns]
                 
                 if missing_columns:
-                    self.errors.append(f"  ❌ Таблица '{table_name}': отсутствуют колонки {missing_columns}")
+                    self.errors.append(f"  ❌ Table '{table_name}': missing columns {missing_columns}")
                     all_ok = False
                 else:
-                    self.success.append(f"  ✅ Таблица '{table_name}': структура корректна")
+                    self.success.append(f"  ✅ Table '{table_name}': structure correct")
                     
             except Exception as e:
-                self.errors.append(f"  ❌ Ошибка при проверке '{table_name}': {e}")
+                self.errors.append(f"  ❌ Error checking '{table_name}': {e}")
                 all_ok = False
         
         if all_ok:
-            self.success.append("✅ Структура всех таблиц корректна")
+            self.success.append("✅ Structure of all tables is correct")
         
         return all_ok
     
     async def check_basic_operations(self) -> bool:
-        """Проверка базовых операций с БД."""
-        print(f"\n⚙️  Проверка базовых операций...")
+        """Check basic DB operations."""
+        print(f"\n⚙️  Checking basic operations...")
         
         try:
-            # Проверка чтения
+            # Check read
             count = await self.conn.fetchval("SELECT COUNT(*) FROM authorized_users")
-            self.success.append(f"  ✅ Чтение: найдено {count} пользователей")
+            self.success.append(f"  ✅ Read: found {count} users")
             
-            # Проверка записи (транзакция с откатом)
+            # Check write (transaction with rollback)
             async with self.conn.transaction():
                 test_user_id = 999999999
-                # Используем корректную роль 'user' (есть CHECK constraint на роль)
+                # Use valid role 'user' (CHECK constraint on role exists)
                 await self.conn.execute(
                     "INSERT INTO authorized_users (user_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING",
                     test_user_id, 'user'
                 )
-                # Проверим что запись появилась
+                # Verify record exists
                 exists = await self.conn.fetchval(
                     "SELECT EXISTS(SELECT 1 FROM authorized_users WHERE user_id = $1)",
                     test_user_id
                 )
                 if exists:
-                    self.success.append("  ✅ Запись: тестовая вставка успешна")
+                    self.success.append("  ✅ Write: test insert successful")
                 else:
-                    self.warnings.append("  ⚠️  Запись: тестовая вставка не выполнена (возможно уже существует)")
+                    self.warnings.append("  ⚠️  Write: test insert not performed (might already exist)")
                 
-                # Откат транзакции (не сохраняем тестовые данные)
+                # Rollback transaction (do not save test data)
                 raise Exception("Test rollback")
                 
         except Exception as e:
             if "Test rollback" in str(e):
-                self.success.append("  ✅ Транзакции: откат работает корректно")
+                self.success.append("  ✅ Transactions: rollback works correctly")
             else:
-                self.errors.append(f"  ❌ Ошибка при проверке операций: {e}")
+                self.errors.append(f"  ❌ Error checking operations: {e}")
                 return False
         
-        self.success.append("✅ Базовые операции работают корректно")
+        self.success.append("✅ Basic operations work correctly")
         return True
     
     async def check_indexes(self) -> bool:
-        """Проверка наличия индексов."""
-        print(f"\n📇 Проверка индексов...")
+        """Check presence of indexes."""
+        print(f"\n📇 Checking indexes...")
         
         try:
             query = """
@@ -233,13 +233,13 @@ class DatabaseHealthChecker:
             rows = await self.conn.fetch(query)
             
             if not rows:
-                self.warnings.append("⚠️  Индексы не найдены (может быть нормально для новой БД)")
+                self.warnings.append("⚠️  No indexes found (might be normal for new DB)")
                 return True
             
             index_count = len(rows)
-            self.success.append(f"✅ Найдено индексов: {index_count}")
+            self.success.append(f"✅ Indexes found: {index_count}")
             
-            # Группируем по таблицам
+            # Group by tables
             tables_with_indexes = {}
             for row in rows:
                 table = row['tablename']
@@ -248,58 +248,58 @@ class DatabaseHealthChecker:
                 tables_with_indexes[table].append(row['indexname'])
             
             for table, indexes in tables_with_indexes.items():
-                self.success.append(f"  ✅ {table}: {len(indexes)} индексов")
+                self.success.append(f"  ✅ {table}: {len(indexes)} indexes")
             
             return True
             
         except Exception as e:
-            self.warnings.append(f"⚠️  Не удалось проверить индексы: {e}")
-            return True  # Не критично
+            self.warnings.append(f"⚠️  Failed to check indexes: {e}")
+            return True  # Not critical
     
     async def disconnect(self):
-        """Закрытие подключения."""
+        """Close connection."""
         if self.conn:
             await self.conn.close()
-            print(f"\n🔌 Соединение закрыто")
+            print(f"\n🔌 Connection closed")
     
     def print_report(self):
-        """Вывод итогового отчёта."""
+        """Print final report."""
         print("\n" + "="*70)
-        print("📊 ИТОГОВЫЙ ОТЧЁТ О ЗДОРОВЬЕ БД")
+        print("📊 FINAL DB HEALTH REPORT")
         print("="*70)
         
         if self.success:
-            print(f"\n✅ УСПЕШНО ({len(self.success)}):")
+            print(f"\n✅ SUCCESS ({len(self.success)}):")
             for msg in self.success:
                 print(f"   {msg}")
         
         if self.warnings:
-            print(f"\n⚠️  ПРЕДУПРЕЖДЕНИЯ ({len(self.warnings)}):")
+            print(f"\n⚠️  WARNINGS ({len(self.warnings)}):")
             for msg in self.warnings:
                 print(f"   {msg}")
         
         if self.errors:
-            print(f"\n❌ ОШИБКИ ({len(self.errors)}):")
+            print(f"\n❌ ERRORS ({len(self.errors)}):")
             for msg in self.errors:
                 print(f"   {msg}")
         
         print("\n" + "="*70)
         
         if self.errors:
-            print("🔴 СТАТУС: БД НЕ ГОТОВА К РАБОТЕ")
-            print("   Необходимо исправить ошибки выше")
+            print("🔴 STATUS: DB NOT READY FOR OPERATION")
+            print("   Fix errors above")
             return False
         elif self.warnings:
-            print("🟡 СТАТУС: БД РАБОТОСПОСОБНА С ПРЕДУПРЕЖДЕНИЯМИ")
-            print("   Рекомендуется проверить предупреждения")
+            print("🟡 STATUS: DB OPERATIONAL WITH WARNINGS")
+            print("   Recommended to check warnings")
             return True
         else:
-            print("🟢 СТАТУС: БД ПОЛНОСТЬЮ ИСПРАВНА")
-            print("   Все проверки пройдены успешно!")
+            print("🟢 STATUS: DB FULLY HEALTHY")
+            print("   All checks passed successfully!")
             return True
     
     async def run_all_checks(self) -> bool:
-        """Запуск всех проверок."""
+        """Run all checks."""
         try:
             if not await self.connect():
                 return False
@@ -312,32 +312,31 @@ class DatabaseHealthChecker:
                 self.check_indexes(),
             ]
             
-            # Выполняем все проверки
+            # Execute all checks
             for check in checks:
                 await check
             
             return True
             
         except Exception as e:
-            self.errors.append(f"❌ Критическая ошибка: {e}")
+            self.errors.append(f"❌ Critical error: {e}")
             return False
         finally:
             await self.disconnect()
 
 
 async def main():
-    """Главная функция."""
-    print("🚀 ПРОВЕРКА ЗДОРОВЬЯ БД - EMCO Assessment Bot")
+    """Main function."""
+    print("🚀 DB HEALTH CHECK - EMCO Assessment Bot")
     print("="*70)
     
     checker = DatabaseHealthChecker()
     await checker.run_all_checks()
     is_healthy = checker.print_report()
     
-    # Возвращаем код выхода
+    # Return exit code
     sys.exit(0 if is_healthy else 1)
 
 
 if __name__ == "__main__":
     asyncio.run(main())
-

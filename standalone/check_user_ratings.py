@@ -17,25 +17,25 @@ async def main():
     conn = await asyncpg.connect(db_url)
     try:
         user_id = 392778143
-        print(f"--- Результаты опроса для пользователя {user_id} ---\n")
+        print(f"--- Survey results for user {user_id} ---\n")
         
-        # Рейтинги
-        print("📊 Оценки:")
+        # Ratings
+        print("📊 Ratings:")
         rows = await conn.fetch("SELECT question, rating, updated_at FROM bot_ratings WHERE user_id = $1", user_id)
         if rows:
             for row in rows:
-                print(f"  - {row['question']}: {row['rating']} (обновлено: {row['updated_at']})")
+                print(f"  - {row['question']}: {row['rating']} (updated: {row['updated_at']})")
         else:
-            print("  Нет оценок.")
+            print("  No ratings.")
             
-        print("\n💬 Комментарии:")
-        # Комментарии
+        print("\n💬 Comments:")
+        # Comments
         rows = await conn.fetch("SELECT comment, created_at FROM rating_comments WHERE user_id = $1 ORDER BY created_at DESC", user_id)
         if rows:
             for row in rows:
                 print(f"  - [{row['created_at']}] {row['comment']}")
         else:
-            print("  Нет комментариев.")
+            print("  No comments.")
             
     finally:
         await conn.close()
