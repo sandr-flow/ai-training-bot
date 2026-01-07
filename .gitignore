@@ -17,3 +17,16 @@ htmlcov/
 db_export_*.json
 db_report_*.txt
 exports/
+
+# IDE
+.idea/
+.vscode/
+
+# Internal docs (not for public)
+ALEMBIC_SETUP.md
+refactoring_plan.md
+
+# Temp files
+*.bak
+*.swp
+*.tmp
