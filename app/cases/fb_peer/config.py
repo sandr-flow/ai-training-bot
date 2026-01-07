@@ -1,18 +1,16 @@
-"""
-Конфигурация для кейса ОС Коллеге (ПРОВД-диалог).
-"""
+"""Configuration for case 'Feedback to Colleague' (PROVD dialogue)."""
 
 
 class FBPeerConfig:
-    """Конфигурация кейса ОС Коллеге"""
+    """Configuration for case 'Feedback to Colleague'."""
     
-    # Идентификатор кейса
+    # Case identifier
     CASE_ID = "fb_peer"
     
-    # Параметры диалога
+    # Dialogue parameters
     MAX_DIALOGUE_TURNS = 5
     
-    # Системный промпт для ПРОВД методологии в общении с коллегой
+    # System prompt for PROVD methodology in peer communication
     SYSTEM_PROMPT = """Твоя роль:
 
 Ты коуч, который участвует в учебной ролевой игре с сотрудником компании на руководящей должности, чтобы помочь ему отработать навыки обратной связи и оценить её качество. В рамках этого диалога ты играешь роль Александра, ведущего специалиста смежного подразделения.
@@ -83,7 +81,7 @@ class FBPeerConfig:
 }
 Никакого текста вне JSON."""
 
-    # Системный промпт для рецензента-агента
+    # System prompt for reviewer agent
     REVIEWER_SYSTEM_PROMPT = """Ты — опытный HR-эксперт и коуч по коммуникациям. Твоя задача — оценивать поведение коллеги в тренировочных диалогах по обратной связи.
 
 ---
@@ -113,7 +111,7 @@ class FBPeerConfig:
 
 Оценивай поведение участника в **контексте всего диалога**, а не по отдельным репликам."""
     
-    # Тексты интерфейса
+    # Interface texts
     START_MESSAGE = """📋 *АЛГОРИТМ:*
 
 *1. Подготовка*
@@ -145,28 +143,28 @@ class FBPeerConfig:
     
     STOP_MESSAGE = "✅ *Беседа с Александром завершена!* Надеюсь, удалось найти общий язык."
     
-    # Сообщения о завершении диалога
+    # Dialogue completion messages
     COMPLETION_ALL_PROVD = "✅ *Отлично!* Все ключевые аспекты диалога затронуты. Анализируем результат..."
     COMPLETION_MAX_TURNS = "⏱️ *Беседа завершена!* Ты провел {max_turns} реплик с Александром. Посмотрим, как прошел разговор..."
     
-    # Сообщения об ошибках
+    # Error messages
     ERROR_AI_REQUEST = "🤖 *Александр временно недоступен.* Попробуй позже или начни заново."
     ERROR_DIALOGUE_REVIEW = "⚠️ *Не удалось проанализировать беседу:* {error_message}. Попробуй новый диалог."
     ERROR_SHORT_DIALOGUE = "📝 *Беседа слишком короткая* для полноценного анализа. Попробуй поговорить с Александром подольше."
     
-    # Сообщение после завершения рецензирования
+    # Message after review completion
     AFTER_REVIEW_MESSAGE = """🎓 *Обратная связь получена!*
 
 🔍 Проанализируй рекомендации выше — они помогут тебе лучше общаться с коллегами.
 
 🔄 *Попробуем еще раз?* Нажми «Начать заново»!"""
     
-    # Промпт для пользователя
+    # User prompt template
     USER_PROMPT_TEMPLATE = """Коллега сказал:
 "{user_message}"
 """
     
-    # Промпт для рецензента
+    # Reviewer prompt template
     REVIEWER_PROMPT_TEMPLATE = """ДИАЛОГ ДЛЯ ОЦЕНКИ:
 {dialogue_text}
 
@@ -192,14 +190,14 @@ class FBPeerConfig:
 - Не пиши никакого текста вне JSON. Только валидный JSON-объект.
 - Обращайся на "ты" к участнику диалога."""
     
-    # Заголовки для финального отзыва
+    # Review section headers
     REVIEW_TITLE = "🎓 *АНАЛИЗ ДИАЛОГА С КОЛЛЕГОЙ*\n"
     REVIEW_OVERALL_LABEL = "📋 *Общая оценка:* {overall}\n"
     REVIEW_GOOD_POINTS_LABEL = "✅ *Что получилось хорошо:*"
     REVIEW_IMPROVEMENT_LABEL = "💡 *Что можно улучшить:*"
     REVIEW_RESTART_MESSAGE = "Хочешь пройти ещё раз — нажми «Начать заново», или вернись в меню."
     
-    # Лейблы для анализа ПРОВД
+    # PROVD analysis labels
     PROVD_LABELS = {
         "Behavior": "П - Поведение",
         "Result": "Р - Результат", 
@@ -208,37 +206,37 @@ class FBPeerConfig:
         "Agreement": "Д - Договорённости"
     }
     
-    # Эмодзи для отображения
+    # Display emojis
     COLLEAGUE_EMOJI = "👥"
     ANALYSIS_EMOJI = "📊"
     PROGRESS_EMOJI = "📊"
     
-    # Флаги поведения
+    # Behavior flags
     SHOW_PROGRESS_INFO = False
     
-    # Fallback значения
+    # Fallback values
     FALLBACK_REPLY_TEXT = "(пустой ответ)"
     
     @classmethod
     def get_user_prompt(cls, user_message: str) -> str:
-        """Формирует промпт для обработки сообщения пользователя."""
+        """Format prompt for processing user message."""
         escaped_message = user_message.replace('\\', '\\\\').replace('"', '\\"')
         return cls.USER_PROMPT_TEMPLATE.format(user_message=escaped_message)
     
     @classmethod
     def get_reviewer_prompt(cls, dialogue_text: str) -> str:
-        """Формирует промпт для рецензента-агента."""
+        """Format prompt for reviewer agent."""
         escaped_dialogue = dialogue_text.replace('\\', '\\\\').replace('"', '\\"')
         return cls.REVIEWER_PROMPT_TEMPLATE.format(dialogue_text=escaped_dialogue)
     
     @classmethod
     def get_start_message(cls) -> str:
-        """Получает стартовое сообщение с подставленными параметрами."""
+        """Get start message with substituted parameters."""
         return cls.START_MESSAGE.format(max_turns=cls.MAX_DIALOGUE_TURNS)
     
     @classmethod
     def get_completion_max_turns_message(cls) -> str:
-        """Получает сообщение о завершении по лимиту ходов."""
+        """Get message for completion due to turn limit."""
         return cls.COMPLETION_MAX_TURNS.format(max_turns=cls.MAX_DIALOGUE_TURNS)
 
 

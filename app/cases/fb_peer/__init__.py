@@ -1,1 +1,1 @@
-# Кейс фидбека коллеге
+"""Case 'Feedback to Colleague'."""
