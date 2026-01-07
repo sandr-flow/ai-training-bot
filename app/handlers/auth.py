@@ -1,3 +1,5 @@
+"""Authentication handlers for Telegram bot."""
+
 from __future__ import annotations
 
 from aiogram import Router
@@ -27,13 +29,13 @@ class AuthStates(StatesGroup):
 
 
 async def send_welcome_with_image(message: Message):
-    """Отправляет приветственное сообщение с изображением"""
+    """Send welcome message with image."""
     try:
-        # Путь к изображению относительно корня проекта
+        # Path to image relative to project root
         image_path = Path(__file__).parent.parent.parent / "imgs" / "greeting_img.jpg"
         
         if image_path.exists():
-            # Отправляем изображение с приветственным текстом
+            # Send image with welcome text
             photo = FSInputFile(image_path)
             await message.answer_photo(
                 photo=photo,
@@ -42,14 +44,14 @@ async def send_welcome_with_image(message: Message):
                 reply_markup=get_main_menu_inline()
             )
         else:
-            # Если изображение не найдено, отправляем только текст
+            # If image not found, send only text
             await message.answer(
                 Texts.WELCOME_MESSAGE,
                 parse_mode="Markdown",
                 reply_markup=get_main_menu_inline()
             )
     except Exception:
-        # В случае ошибки отправляем только текст
+        # On error send only text
         await message.answer(
             Texts.WELCOME_MESSAGE,
             parse_mode="Markdown",
@@ -60,11 +62,11 @@ async def send_welcome_with_image(message: Message):
 @router.message(CommandStart())
 @METRIC_HANDLER_LATENCY.time()
 async def cmd_start(message: Message, state: FSMContext):
-    """Старт: запрашивает пароль, если пользователь ещё не авторизован."""
+    """Start: request password if user is not yet authorized."""
     METRIC_UPDATES_TOTAL.inc()
     settings = Settings()
 
-    # При любом /start выходим из текущего сценария и скрываем reply-клавиатуру
+    # On any /start exit current scenario and hide reply keyboard
     try:
         await state.clear()
     except Exception:
@@ -75,13 +77,13 @@ async def cmd_start(message: Message, state: FSMContext):
     except Exception:
         pass
     
-    # КРИТИЧНО: Очищаем все диалоги при возврате в главное меню
+    # CRITICAL: Clear all dialogues when returning to main menu
     try:
         await clear_all_conversations(message.from_user.id)
     except Exception:
         pass
 
-    # Авторизация включена, если задан хотя бы один пароль
+    # Authorization enabled if at least one password is set
     if not (settings.AUTH_PASSWORD_USER or settings.AUTH_PASSWORD_ADMIN):
         await message.answer(Texts.AUTH_DISABLED)
         return
@@ -91,14 +93,14 @@ async def cmd_start(message: Message, state: FSMContext):
         try:
             role = await get_role_by_user_id(message.from_user.id)
         except Exception:
-            # Молча пропускаем ошибку, пользователь перейдёт к авторизации
+            # Silently skip error, user will proceed to authorization
             pass
 
     if role:
         if role == "user":
-            # Показываем приветственное сообщение с меню
+            # Show welcome message with menu
             await send_welcome_with_image(message)
-            # Скрываем reply-клавиатуру корректно (без пустых сообщений)
+            # Hide reply keyboard properly (without empty messages)
             from app.keyboards.menu import remove_reply_keyboard
             await remove_reply_keyboard(message)
         else:
@@ -112,10 +114,11 @@ async def cmd_start(message: Message, state: FSMContext):
 @router.message(AuthStates.waiting_password)
 @METRIC_HANDLER_LATENCY.time()
 async def handle_password(message: Message, state: FSMContext):
+    """Handle password input during authentication."""
     settings = Settings()
     pwd = (message.text or "").strip()
 
-    # Принимаем как admin, так и user, но дальнейшие фичи пока делаем для user
+    # Accept both admin and user, but further features are for user
     role: str | None = None
     if settings.AUTH_PASSWORD_ADMIN and pwd == settings.AUTH_PASSWORD_ADMIN:
         role = "admin"
@@ -126,7 +129,7 @@ async def handle_password(message: Message, state: FSMContext):
         await message.answer(Texts.AUTH_INVALID)
         return
 
-    # Если БД не настроена, то просто завершаем
+    # If DB not configured, just finish
     if not settings.DATABASE_URL:
         if role == "user":
             await send_welcome_with_image(message)
@@ -154,6 +157,7 @@ async def handle_password(message: Message, state: FSMContext):
 @router.message(Command("dbping"))
 @METRIC_HANDLER_LATENCY.time()
 async def cmd_dbping(message: Message):
+    """Check database connection."""
     try:
         import asyncpg
 
@@ -175,6 +179,7 @@ async def cmd_dbping(message: Message):
 @router.message(Command("whoami"))
 @METRIC_HANDLER_LATENCY.time()
 async def cmd_whoami(message: Message):
+    """Show current user information."""
     settings = Settings()
     if not settings.DATABASE_URL:
         await message.answer(Texts.DB_NOT_CONFIGURED)
@@ -195,7 +200,7 @@ async def cmd_whoami(message: Message):
 @router.message(Command("change_role"))
 @METRIC_HANDLER_LATENCY.time()
 async def cmd_change_role(message: Message, state: FSMContext):
-    """Переавторизация: запрашиваем пароль снова, переиспользуем состояние waiting_password."""
+    """Re-authorization: request password again, reuse waiting_password state."""
     settings = Settings()
     if not (settings.AUTH_PASSWORD_USER or settings.AUTH_PASSWORD_ADMIN):
         await message.answer(Texts.AUTH_DISABLED)
@@ -207,5 +212,5 @@ async def cmd_change_role(message: Message, state: FSMContext):
 @router.message(Command("relogin"))
 @METRIC_HANDLER_LATENCY.time()
 async def cmd_relogin(message: Message, state: FSMContext):
-    """Псевдоним для change_role."""
+    """Alias for change_role."""
     await cmd_change_role(message, state)
