@@ -1,3 +1,5 @@
+"""Error handling middleware for Telegram bot."""
+
 from __future__ import annotations
 
 import logging
@@ -13,6 +15,8 @@ logger = logging.getLogger("errors_middleware")
 
 
 class ErrorsMiddleware(BaseMiddleware):
+    """Middleware for catching and handling unhandled exceptions."""
+    
     async def __call__(
         self,
         handler: Callable[[Any, Dict[str, Any]], Awaitable[Any]],
@@ -22,18 +26,18 @@ class ErrorsMiddleware(BaseMiddleware):
         try:
             return await handler(event, data)
         except Exception:
-            logger.exception("Необработанное исключение при обработке обновления")
-            # Пытаемся уведомить пользователя ненавязчивым способом
+            logger.exception("Unhandled exception while processing update")
+            # Try to notify user unobtrusively
             try:
                 if isinstance(event, CallbackQuery):
-                    # Показываем небольшое уведомление, плюс пытаемся отправить сообщение если возможно
-                    await event.answer("❌ Ошибка. Попробуйте ещё раз позже.", show_alert=True)
+                    # Show small notification, plus try to send message if possible
+                    await event.answer("Error. Please try again later.", show_alert=True)
                     if event.message:
-                        await event.message.answer("❌ Произошла ошибка. Попробуйте позже.")
+                        await event.message.answer("An error occurred. Please try again later.")
                 elif isinstance(event, Message):
-                    await event.answer("❌ Произошла ошибка. Попробуйте позже.")
+                    await event.answer("An error occurred. Please try again later.")
             except Exception:
-                # Не даём вторичным ошибкам упасть боту
+                # Don't let secondary errors crash the bot
                 pass
-            # Подавляем ошибку для продолжения работы бота
+            # Suppress error to continue bot operation
             return None

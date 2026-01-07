@@ -1,3 +1,5 @@
+"""Role injection middleware for Telegram bot."""
+
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, Awaitable
@@ -9,6 +11,8 @@ from app.repositories.authorized_users import get_role_by_user_id
 
 
 class RolesMiddleware(BaseMiddleware):
+    """Middleware for injecting user role into handler context."""
+    
     async def __call__(
         self,
         handler: Callable[[Any, Dict[str, Any]], Awaitable[Any]],
@@ -26,9 +30,9 @@ class RolesMiddleware(BaseMiddleware):
             try:
                 role = await get_role_by_user_id(user_id)
             except Exception:
-                # Корректный фолбэк, когда БД недоступна или неправильно настроена
+                # Graceful fallback when DB unavailable or misconfigured
                 role = None
-        # Добавляем в контекст
+        # Add to context
         data["user_role"] = role
         data["is_admin"] = role == "admin"
         data["is_user"] = role == "user"
