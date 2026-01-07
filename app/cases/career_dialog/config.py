@@ -1,18 +1,16 @@
-"""
-Конфигурация для кейса Карьерный диалог.
-"""
+"""Configuration for case 'Career Dialogue'."""
 
 
 class CareerDialogConfig:
-    """Конфигурация кейса Карьерный диалог"""
+    """Configuration for case 'Career Dialogue'."""
     
-    # Идентификатор кейса
+    # Case identifier
     CASE_ID = "career_dialog"
     
-    # Параметры диалога
+    # Dialogue parameters
     MAX_DIALOGUE_TURNS = 6
     
-    # Системный промпт для карьерного диалога
+    # System prompt for career dialogue
     SYSTEM_PROMPT = """Твоя роль:
 
 Ты коуч, который участвует в учебной ролевой игре с руководителем, чтобы помочь ему отработать навыки проведения карьерного диалога и оценить его качество. В рамках этого диалога ты играешь роль Максима, инженера компании.
@@ -72,7 +70,7 @@ class CareerDialogConfig:
 }
 Никакого текста вне JSON."""
 
-    # Системный промпт для рецензента-агента
+    # System prompt for reviewer agent
     REVIEWER_SYSTEM_PROMPT = """Ты — опытный HR-эксперт и коуч по карьерному развитию. Твоя задача — оценивать поведение руководителя в тренировочных карьерных диалогах.
 
 ---
@@ -89,11 +87,11 @@ class CareerDialogConfig:
 - План: конкретные действия и шаги развития
 
 Правила карьерного диалога:
-|- Избегать формального подхода и шаблонных фраз
-|- Использовать конкретные примеры и четкие планы
-|- Активно слушать сотрудника и задавать открытые вопросы
-|- Не давать нереалистичных обещаний
-|- Фиксировать договоренности и сроки
+- Избегать формального подхода и шаблонных фраз
+- Использовать конкретные примеры и четкие планы
+- Активно слушать сотрудника и задавать открытые вопросы
+- Не давать нереалистичных обещаний
+- Фиксировать договоренности и сроки
 
 ВАЖНОЕ УКАЗАНИЕ:
 - Не будь формалистом. Если диалог прошел хорошо, не перечисляй множество недостатков.
@@ -102,7 +100,7 @@ class CareerDialogConfig:
 
 Оценивай поведение руководителя в **контексте всего диалога**, а не по отдельным репликам."""
     
-    # Тексты интерфейса
+    # Interface texts
     START_MESSAGE = """📋 *АЛГОРИТМ:*
 
 *1. Узнай о целях и желаниях*
@@ -136,29 +134,29 @@ class CareerDialogConfig:
     
     STOP_MESSAGE = "✅ *Карьерная беседа с Максимом завершена!* Надеюсь, удалось вдохновить его на развитие."
     
-    # Сообщения о завершении диалога
+    # Dialogue completion messages
     COMPLETION_ALL_COMPONENTS = "✅ *Отлично!* Все ключевые аспекты диалога затронуты. Анализируем результат..."
     COMPLETION_MAX_TURNS = "⏱️ *Беседа завершена!* Ты провел {max_turns} реплик с Максимом. Посмотрим на результат твоей карьерной беседы..."
     
-    # Сообщения об ошибках
+    # Error messages
     ERROR_AI_REQUEST = "🤖 *Максим временно недоступен.* Попробуй позже или начни заново."
     ERROR_DIALOGUE_REVIEW = "⚠️ *Не удалось проанализировать беседу:* {error_message}. Попробуй новую карьерную беседу."
     ERROR_SHORT_DIALOGUE = "📝 *Беседа слишком короткая* для полноценного анализа. Попробуй поговорить с Максимом подольше."
     
-    # Сообщение после завершения рецензирования
+    # Message after review completion
     AFTER_REVIEW_MESSAGE = """🎓 *Анализ карьерной беседы готов!*
 
 💡 Изучи рекомендации выше — они помогут тебе лучше мотивировать и развивать сотрудников.
 
 🔄 *Попробуем еще раз?* Нажми «Начать заново»!"""
     
-    # Промпт для пользователя
+    # User prompt template
     USER_PROMPT_TEMPLATE = """Руководитель сказал:
 "{user_message}"
 
 """
     
-    # Промпт для рецензента
+    # Reviewer prompt template
     REVIEWER_PROMPT_TEMPLATE = """ДИАЛОГ ДЛЯ ОЦЕНКИ:
 {dialogue_text}
 
@@ -184,14 +182,14 @@ class CareerDialogConfig:
 - Не пиши никакого текста вне JSON. Только валидный JSON-объект.
 - Говори на "ты" с руководителем."""
     
-    # Заголовки для финального отзыва
+    # Review section headers
     REVIEW_TITLE = "🎓 *АНАЛИЗ КАРЬЕРНОГО ДИАЛОГА*\n"
     REVIEW_OVERALL_LABEL = "📋 *Общая оценка:* {overall}\n"
     REVIEW_GOOD_POINTS_LABEL = "✅ *Что получилось хорошо:*"
     REVIEW_IMPROVEMENT_LABEL = "💡 *Что можно улучшить:*"
     REVIEW_RESTART_MESSAGE = "Хочешь пройти ещё раз — нажми «Начать заново», или вернись в меню."
     
-    # Лейблы для анализа компонентов карьерного диалога
+    # Components analysis labels
     CAREER_LABELS = {
         "Aspirations": "🎯 Устремления",
         "Strengths": "💪 Сильные стороны", 
@@ -200,36 +198,37 @@ class CareerDialogConfig:
         "Plan": "📋 План"
     }
     
-    # Эмодзи для отображения
+    # Display emojis
     MAXIM_EMOJI = "👨‍💻"
     ANALYSIS_EMOJI = "📊"
     PROGRESS_EMOJI = "📊"
     
-    # Флаги поведения
+    # Behavior flags
     SHOW_PROGRESS_INFO = False
     
-    # Fallback значения
+    # Fallback values
     FALLBACK_REPLY_TEXT = "(пустой ответ)"
     
     @classmethod
     def get_user_prompt(cls, user_message: str) -> str:
-        """Формирует промпт для обработки сообщения пользователя."""
+        """Format prompt for processing user message."""
         escaped_message = user_message.replace('\\', '\\\\').replace('"', '\\"')
         return cls.USER_PROMPT_TEMPLATE.format(user_message=escaped_message)
     
     @classmethod
     def get_reviewer_prompt(cls, dialogue_text: str) -> str:
-        """Формирует промпт для рецензента-агента."""
+        """Format prompt for reviewer agent."""
         escaped_dialogue = dialogue_text.replace('\\', '\\\\').replace('"', '\\"')
         return cls.REVIEWER_PROMPT_TEMPLATE.format(dialogue_text=escaped_dialogue)
     
     @classmethod
     def get_start_message(cls) -> str:
-        """Получает стартовое сообщение с подставленными параметрами."""
+        """Get start message with substituted parameters."""
         return cls.START_MESSAGE.format(max_turns=cls.MAX_DIALOGUE_TURNS)
     
     @classmethod
     def get_completion_max_turns_message(cls) -> str:
-        """Получает сообщение о завершении по лимиту ходов."""
+        """Get message for completion due to turn limit."""
         return cls.COMPLETION_MAX_TURNS.format(max_turns=cls.MAX_DIALOGUE_TURNS)
+
 
