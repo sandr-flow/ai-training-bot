@@ -1,199 +1,199 @@
 #!/usr/bin/env python3
 """
-Быстрое демо системы валидации с интерактивными примерами.
-Показывает, как работает валидация в реальном времени.
+Quick demo of validation system with interactive examples.
+Shows how validation works in real-time.
 """
 
 import sys
 import time
 from pathlib import Path
 
-# Добавляем корневую директорию проекта в PATH
+# Add project root directory to PATH
 project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
 
-# Импортируем автономный валидатор
+# Import standalone validator
 from standalone_validation_test import StandaloneValidator, ValidationError
 
 
 def print_header():
-    """Выводит заголовок демо"""
-    print("🎬 ДЕМО: Система валидации входных данных")
+    """Prints demo header."""
+    print("🎬 DEMO: Input Validation System")
     print("=" * 55)
-    print("💡 Безопасно - никаких API запросов!")
-    print("🎯 Показывает реальную работу валидации")
+    print("💡 Safe - no API requests!")
+    print("🎯 Demonstrates real validation work")
     print("=" * 55)
     print()
 
 
 def demo_text_validation():
-    """Демонстрирует валидацию текста"""
+    """Demonstrates text validation."""
     validator = StandaloneValidator()
     
-    print("📝 ДЕМО: Валидация текстовых сообщений")
+    print("📝 DEMO: Text Message Validation")
     print("-" * 40)
     
     test_texts = [
-        ("✅ Нормальный текст", "Привет! Как дела? Хочу пройти обучение."),
-        ("❌ Пустое сообщение", ""),
-        ("❌ Слишком длинное", "А" * 100 + "... (представьте здесь 4000+ символов)"),
-        ("❌ Спам", "ааааааааааааааааааааааааааааааааааааааааааааааааааааааа"),
-        ("✅ С эмодзи", "Отлично! 😊 Жду ответа! 🚀"),
-        ("❌ Много строк", "\n".join([f"Строка {i}" for i in range(15)]) + "\n... (представьте 50+ строк)"),
+        ("✅ Normal text", "Hello! How are you? I want to take the training."),
+        ("❌ Empty message", ""),
+        ("❌ Too long", "A" * 100 + "... (imagine 4000+ chars here)"),
+        ("❌ Spam", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+        ("✅ With emoji", "Great! 😊 Waiting for reply! 🚀"),
+        ("❌ Many lines", "\n".join([f"Line {i}" for i in range(15)]) + "\n... (imagine 50+ lines)"),
     ]
     
     for status, text in test_texts:
-        print(f"\n{status} Тестируем: '{text[:50]}{'...' if len(text) > 50 else ''}'")
+        print(f"\n{status} Testing: '{text[:50]}{'...' if len(text) > 50 else ''}'")
         
         try:
             result = validator.validate_text(text)
-            print(f"   ✅ Принято: '{result[:40]}{'...' if len(result) > 40 else ''}'")
-            print(f"   📏 Длина: {len(result)} символов, строк: {len(result.split(chr(10)))}")
+            print(f"   ✅ Accepted: '{result[:40]}{'...' if len(result) > 40 else ''}'")
+            print(f"   📏 Length: {len(result)} chars, lines: {len(result.split(chr(10)))}")
         except ValidationError as e:
-            print(f"   ❌ Отклонено: {e.message}")
+            print(f"   ❌ Rejected: {e.message}")
         
-        time.sleep(0.5)  # Небольшая пауза для читаемости
+        time.sleep(0.5)  # Small pause for readability
 
 
 def demo_voice_validation():
-    """Демонстрирует валидацию голосовых файлов"""
+    """Demonstrates voice file validation."""
     validator = StandaloneValidator()
     
-    print("\n\n🎤 ДЕМО: Валидация голосовых сообщений")
+    print("\n\n🎤 DEMO: Voice Message Validation")
     print("-" * 40)
     
     test_voices = [
-        ("✅ Нормальный файл", 1.5 * 1024 * 1024, 30.0),  # 1.5MB, 30 сек
-        ("✅ Короткое сообщение", 0.5 * 1024 * 1024, 5.0),  # 0.5MB, 5 сек
-        ("❌ Слишком большой", 30 * 1024 * 1024, 60.0),  # 30MB, 60 сек  
-        ("❌ Слишком длинное", 2 * 1024 * 1024, 400.0),  # 2MB, 400 сек
-        ("❌ Слишком короткое", 1024, 0.1),  # 1KB, 0.1 сек
-        ("✅ Граничный случай", 25 * 1024 * 1024, 300.0),  # 25MB, 300 сек
+        ("✅ Normal file", 1.5 * 1024 * 1024, 30.0),  # 1.5MB, 30 sec
+        ("✅ Short message", 0.5 * 1024 * 1024, 5.0),  # 0.5MB, 5 sec
+        ("❌ Too big", 30 * 1024 * 1024, 60.0),  # 30MB, 60 sec  
+        ("❌ Too long", 2 * 1024 * 1024, 400.0),  # 2MB, 400 sec
+        ("❌ Too short", 1024, 0.1),  # 1KB, 0.1 sec
+        ("✅ Borderline case", 25 * 1024 * 1024, 300.0),  # 25MB, 300 sec
     ]
     
     for status, size_bytes, duration in test_voices:
         size_mb = size_bytes / (1024 * 1024)
-        print(f"\n{status} Файл: {size_mb:.1f}МБ, {duration}сек")
+        print(f"\n{status} File: {size_mb:.1f}MB, {duration}sec")
         
         try:
             validator.validate_voice_file(int(size_bytes), duration)
-            print(f"   ✅ Принят: размер и длительность в пределах нормы")
+            print(f"   ✅ Accepted: size and duration within limits")
         except ValidationError as e:
-            print(f"   ❌ Отклонён: {e.message}")
+            print(f"   ❌ Rejected: {e.message}")
         
         time.sleep(0.3)
 
 
 def demo_rate_limiting():
-    """Демонстрирует работу rate limiting"""
+    """Demonstrates rate limiting works."""
     validator = StandaloneValidator()
     
-    print("\n\n⏰ ДЕМО: Rate Limiting (ограничение частоты запросов)")
+    print("\n\n⏰ DEMO: Rate Limiting (request frequency limit)")
     print("-" * 40)
     
     user_id = 12345
-    print(f"👤 Пользователь {user_id} отправляет много сообщений подряд...")
-    print(f"📊 Лимит: {validator.settings.MAX_REQUESTS_PER_MINUTE} запросов/минуту")
+    print(f"👤 User {user_id} sends many messages in a row...")
+    print(f"📊 Limit: {validator.settings.MAX_REQUESTS_PER_MINUTE} requests/minute")
     
     for i in range(validator.settings.MAX_REQUESTS_PER_MINUTE + 3):
         try:
             validator._check_rate_limit(user_id)
-            if i < 5 or i % 5 == 0:  # Показываем первые 5 и каждый 5-й
-                print(f"   ✅ Запрос {i+1}: разрешён")
+            if i < 5 or i % 5 == 0:  # Show first 5 and every 5th
+                print(f"   ✅ Request {i+1}: allowed")
         except ValidationError as e:
-            print(f"   ❌ Запрос {i+1}: заблокирован - {e.message}")
+            print(f"   ❌ Request {i+1}: blocked - {e.message}")
             break
         
         if i == 4:
-            print("   ... (пропускаем промежуточные запросы)")
+            print("   ... (skipping intermediate requests)")
     
-    print("💡 Rate limiting защищает от спама и злоупотреблений!")
+    print("💡 Rate limiting protects against spam and abuse!")
 
 
 def demo_transcription():
-    """Демонстрирует валидацию транскрибации"""
+    """Demonstrates transcription validation."""
     validator = StandaloneValidator()
     
-    print("\n\n📜 ДЕМО: Валидация транскрибированного текста")
+    print("\n\n📜 DEMO: Transcribed Text Validation")
     print("-" * 40)
-    print("💡 Для транскрибации отключены проверки на спам")
+    print("💡 Spam checks are disabled for transcription")
     
     test_transcriptions = [
-        ("✅ Чистая речь", "Добро пожаловать в наш сервис обучения"),
-        ("✅ С артефактами", "эээ... ну... в общем... хочу... типа... узнать"),
-        ("✅ Неформальная", "ага, понял, спасибо, буду делать"),
-        ("❌ Пустая", ""),
-        ("❌ Слишком длинная", "слово " * 1000 + "... (представьте 4000+ символов)"),
+        ("✅ Clean speech", "Welcome to our training service"),
+        ("✅ With artifacts", "umm... well... generally... want... like... to know"),
+        ("✅ Informal", "yeah, got it, thanks, will do"),
+        ("❌ Empty", ""),
+        ("❌ Too long", "word " * 1000 + "... (imagine 4000+ chars)"),
     ]
     
     for status, text in test_transcriptions:
-        print(f"\n{status} Транскрибация: '{text[:50]}{'...' if len(text) > 50 else ''}'")
+        print(f"\n{status} Transcription: '{text[:50]}{'...' if len(text) > 50 else ''}'")
         
         try:
             result = validator.validate_transcribed_text(text)
-            print(f"   ✅ Принята: '{result[:40]}{'...' if len(result) > 40 else ''}'")
+            print(f"   ✅ Accepted: '{result[:40]}{'...' if len(result) > 40 else ''}'")
         except ValidationError as e:
-            print(f"   ❌ Отклонена: {e.message}")
+            print(f"   ❌ Rejected: {e.message}")
         
         time.sleep(0.4)
 
 
 def demo_real_scenarios():
-    """Демонстрирует реальные сценарии использования"""
+    """Demonstrates real usage scenarios."""
     validator = StandaloneValidator()
     
-    print("\n\n🎭 ДЕМО: Реальные сценарии использования")
+    print("\n\n🎭 DEMO: Real Usage Scenarios")
     print("-" * 40)
     
     scenarios = [
-        ("Обычный диалог", "Привет! Я хочу пройти курс по обратной связи."),
-        ("Длинный вопрос", "Здравствуйте! Подскажите, пожалуйста, как правильно давать обратную связь коллегам? У меня часто возникают сложности в общении, особенно когда нужно указать на ошибки. Хочется делать это деликатно, но эффективно."),
-        ("Эмоциональное сообщение", "Очень расстроен! 😢 Коллега опять не выполнил задачу вовремя! Как с этим работать?"),
-        ("Попытка спама", "Купите наши услуги!!! Лучшие цены!!! Звоните прямо сейчас!!!!!!!!!!!!!!!!!!!!!!!!"),
-        ("Техническая ошибка", "   "),  # только пробелы
+        ("Normal dialogue", "Hi! I want to take the feedback course."),
+        ("Long question", "Hello! Could you please tell me how to give feedback to colleagues correctly? I often have difficulties communicating, especially when I need to point out mistakes. I want to do it delicately but effectively."),
+        ("Emotional message", "Very upset! 😢 Colleague failed the task on time again! How to work with this?"),
+        ("Spam attempt", "Buy our services!!! Best prices!!! Call right now!!!!!!!!!!!!!!!!!!!!!!!!"),
+        ("Technical error", "   "),  # spaces only
     ]
     
     for scenario_name, text in scenarios:
-        print(f"\n🎬 Сценарий: {scenario_name}")
-        print(f"   📝 Сообщение: '{text[:60]}{'...' if len(text) > 60 else ''}'")
+        print(f"\n🎬 Scenario: {scenario_name}")
+        print(f"   📝 Message: '{text[:60]}{'...' if len(text) > 60 else ''}'")
         
         try:
             result = validator.validate_text(text)
-            print(f"   ✅ Обработка: сообщение принято и будет передано в AI")
-            print(f"   📊 Статистика: {len(result)} символов, {len(result.split())} слов")
+            print(f"   ✅ Processing: message accepted and will be passed to AI")
+            print(f"   📊 Stats: {len(result)} chars, {len(result.split())} words")
         except ValidationError as e:
-            print(f"   ❌ Блокировка: {e.message}")
-            print(f"   💡 Результат: пользователь получит понятное объяснение")
+            print(f"   ❌ Block: {e.message}")
+            print(f"   💡 Result: user will receive a clear explanation")
         
         time.sleep(0.6)
 
 
 def print_summary():
-    """Выводит итоговую сводку возможностей"""
-    print("\n\n📋 ИТОГИ ДЕМОНСТРАЦИИ")
+    """Prints summary of capabilities."""
+    print("\n\n📋 DEMO SUMMARY")
     print("=" * 55)
-    print("✅ Система валидации успешно:")
-    print("   • Принимает корректные сообщения любой длины (до лимита)")
-    print("   • Блокирует слишком длинный или пустой контент")
-    print("   • Определяет и останавливает спам")
-    print("   • Контролирует размер и длительность голосовых файлов")
-    print("   • Ограничивает частоту запросов (rate limiting)")
-    print("   • Обрабатывает транскрибацию с артефактами")
-    print("   • Даёт понятные сообщения об ошибках на русском языке")
+    print("✅ Validation system successfully:")
+    print("   • Accepts valid messages of any length (up to limit)")
+    print("   • Blocks too long or empty content")
+    print("   • Detects and stops spam")
+    print("   • Controls size and duration of voice files")
+    print("   • Limits request frequency (rate limiting)")
+    print("   • Handles transcription with artifacts")
+    print("   • Provides clear error messages")
     print()
-    print("🛡️ Защита LLM:")
-    print("   • Экономит токены, блокируя невалидный контент")
-    print("   • Предотвращает дорогие запросы с некорректными данными")
-    print("   • Защищает от злоупотреблений и спама")
+    print("🛡️ LLM Protection:")
+    print("   • Saves tokens by blocking invalid content")
+    print("   • Prevents expensive requests with incorrect data")
+    print("   • Protects against abuse and spam")
     print()
-    print("💡 Готово к использованию в продакшене!")
-    print("   • Настраиваемые лимиты через .env")
-    print("   • Метрики для мониторинга")
-    print("   • Многоуровневая защита (handlers → gateway → LLM)")
+    print("💡 Ready for production use!")
+    print("   • Configurable limits via .env")
+    print("   • Metrics for monitoring")
+    print("   • Multi-level protection (handlers → gateway → LLM)")
 
 
 def main():
-    """Главная функция демо"""
+    """Main demo function."""
     print_header()
     
     try:
@@ -204,13 +204,13 @@ def main():
         demo_real_scenarios()
         print_summary()
         
-        print("\n🎉 Демонстрация завершена!")
-        print("💡 Запустите 'python standalone_validation_test.py' для полного тестирования")
+        print("\n🎉 Demo completed!")
+        print("💡 Run 'python standalone_validation_test.py' for full testing")
         
     except KeyboardInterrupt:
-        print("\n\n👋 Демонстрация прервана пользователем")
+        print("\n\n👋 Demo interrupted by user")
     except Exception as e:
-        print(f"\n💥 Ошибка демонстрации: {e}")
+        print(f"\n💥 Demo error: {e}")
         return 1
     
     return 0

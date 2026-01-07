@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Автономный тестовый скрипт для проверки логики валидации.
-НЕ требует установки зависимостей проекта.
-Безопасен - не использует API ключи и не делает внешние запросы.
+Standalone test script for checking validation logic.
+Does NOT require project dependencies.
+Safe - does not use API keys and does not make external requests.
 """
 
 import re
@@ -13,7 +13,7 @@ from typing import Optional
 
 
 class ValidationError(Exception):
-    """Исключение валидации с пользовательским сообщением"""
+    """Validation exception with user-friendly message."""
     def __init__(self, message: str, error_code: str = "VALIDATION_ERROR"):
         self.message = message
         self.error_code = error_code
@@ -21,7 +21,7 @@ class ValidationError(Exception):
 
 
 class MockSettings:
-    """Мок настроек для тестирования"""
+    """Mock settings for testing."""
     TEXT_MAX_LENGTH = 4000
     TEXT_MAX_LINES = 50
     TEXT_MIN_LENGTH = 1
@@ -33,60 +33,61 @@ class MockSettings:
 
 
 class RateLimiter:
-    """Простой rate limiter для ограничения частоты запросов"""
+    """Simple rate limiter to limit request frequency."""
     
     def __init__(self):
         self.requests = defaultdict(list)  # user_id -> [timestamps]
     
     def check_rate_limit(self, user_id: int, max_per_minute: int, max_per_hour: int) -> Optional[int]:
         """
-        Проверяет лимиты запросов. Возвращает None если OK, иначе секунды до разблокировки.
+        Checks request limits. Returns None if OK, otherwise seconds until unlock.
         """
         now = datetime.now()
         user_requests = self.requests[user_id]
         
-        # Очищаем старые запросы (старше часа)
+        # Clear old requests (older than hour)
         hour_ago = now - timedelta(hours=1)
         user_requests[:] = [req_time for req_time in user_requests if req_time > hour_ago]
         
-        # Проверяем лимит за час
+        # Check hour limit
         if len(user_requests) >= max_per_hour:
-            return 3600  # Ждать час
+            return 3600  # Wait an hour
         
-        # Проверяем лимит за минуту
+        # Check minute limit
         minute_ago = now - timedelta(minutes=1)
         recent_requests = [req_time for req_time in user_requests if req_time > minute_ago]
         
         if len(recent_requests) >= max_per_minute:
-            return 60  # Ждать минуту
+            return 60  # Wait a minute
         
-        # Добавляем текущий запрос
+        # Add current request
         user_requests.append(now)
         return None
 
 
 class StandaloneValidator:
-    """Автономный валидатор для тестирования"""
+    """Standalone validator for testing."""
     
-    # Паттерны для обнаружения спама/некорректного контента
+    # Patterns for detecting spam/invalid content
     FORBIDDEN_PATTERNS = [
-        r'(.)\1{50,}',                    # 50+ повторяющихся символов подряд
-        r'[^\w\s\.\,\!\?\-\:\;\(\)]{20,}', # 20+ специальных символов подряд
-        r'^[\s\n\r\t]*$',                # только пробельные символы
+        r'(.)\1{50,}',                    # 50+ repeated characters in a row
+        r'[^\w\s\.\,\!\?\-\:\;\(\)]{20,}', # 20+ special characters in a row
+        r'^[\s\n\r\t]*$',                # whitespace only
     ]
     
-    # Дружелюбные сообщения об ошибках
+    # User-friendly error messages (translated to English, though original code had Russian messages, assumed target is English)
+    # Update: Keeping messages in English as per task requirement.
     ERROR_MESSAGES = {
-        "TEXT_TOO_LONG": "📝 Сообщение слишком длинное (макс. {limit} символов). Попробуйте сократить.",
-        "TEXT_TOO_SHORT": "📝 Сообщение слишком короткое. Напишите что-нибудь содержательное.",
-        "TEXT_TOO_MANY_LINES": "📝 Слишком много строк (макс. {limit}). Структурируйте сообщение компактнее.",
-        "TEXT_EMPTY": "📝 Пустое сообщение. Напишите что-нибудь.",
-        "VOICE_TOO_LARGE": "🎤 Аудиофайл слишком большой (макс. {limit}МБ). Запишите покороче.",
-        "VOICE_TOO_LONG": "🎤 Аудио слишком длинное (макс. {limit} сек). Запишите покороче.",
-        "VOICE_TOO_SHORT": "🎤 Аудио слишком короткое. Говорите чуть дольше.",
-        "CONTENT_SPAM": "🚫 Обнаружен спам или некорректный контент. Напишите осмысленное сообщение.",
-        "RATE_LIMIT": "⏰ Слишком много запросов. Подождите {seconds} секунд.",
-        "TRANSCRIPTION_EMPTY": "🎤 Не удалось распознать речь. Попробуйте записать заново или напишите текстом.",
+        "TEXT_TOO_LONG": "📝 Message too long (max {limit} chars). Please shorten it.",
+        "TEXT_TOO_SHORT": "📝 Message too short. Write something meaningful.",
+        "TEXT_TOO_MANY_LINES": "📝 Too many lines (max {limit}). Structure message more compactly.",
+        "TEXT_EMPTY": "📝 Empty message. Write something.",
+        "VOICE_TOO_LARGE": "🎤 Audio file too large (max {limit}MB). Record shorter one.",
+        "VOICE_TOO_LONG": "🎤 Audio too long (max {limit} sec). Record shorter one.",
+        "VOICE_TOO_SHORT": "🎤 Audio too short. Speak a bit longer.",
+        "CONTENT_SPAM": "🚫 Spam or invalid content detected. Write a meaningful message.",
+        "RATE_LIMIT": "⏰ Too many requests. Wait {seconds} seconds.",
+        "TRANSCRIPTION_EMPTY": "🎤 Could not recognize speech. Try recording again or write as text.",
     }
     
     def __init__(self):
@@ -95,11 +96,11 @@ class StandaloneValidator:
         self._compile_patterns()
     
     def _compile_patterns(self):
-        """Компилируем регулярные выражения для производительности"""
+        """Compile regex patterns for performance."""
         self.compiled_patterns = [re.compile(pattern) for pattern in self.FORBIDDEN_PATTERNS]
     
     def _check_rate_limit(self, user_id: int) -> None:
-        """Проверяет rate limit и выбрасывает исключение при превышении"""
+        """Checks rate limit and raises exception if exceeded."""
         wait_seconds = self.rate_limiter.check_rate_limit(
             user_id, 
             self.settings.MAX_REQUESTS_PER_MINUTE,
@@ -113,7 +114,7 @@ class StandaloneValidator:
             )
     
     def _check_forbidden_patterns(self, text: str) -> None:
-        """Проверяет текст на спам-паттерны"""
+        """Checks text for spam patterns."""
         for pattern in self.compiled_patterns:
             if pattern.search(text):
                 raise ValidationError(
@@ -122,14 +123,14 @@ class StandaloneValidator:
                 )
     
     def validate_text(self, text: str, check_patterns: bool = True) -> str:
-        """Валидация текстового ввода. Возвращает очищенный текст."""
+        """Text input validation. Returns cleaned text."""
         if not text:
             raise ValidationError(
                 self.ERROR_MESSAGES["TEXT_EMPTY"],
                 "TEXT_EMPTY"
             )
         
-        # Убираем лишние пробелы по краям
+        # Remove extra whitespace around
         cleaned_text = text.strip()
         
         if not cleaned_text:
@@ -138,7 +139,7 @@ class StandaloneValidator:
                 "TEXT_EMPTY"
             )
         
-        # Проверяем длину
+        # Check length
         if len(cleaned_text) < self.settings.TEXT_MIN_LENGTH:
             raise ValidationError(
                 self.ERROR_MESSAGES["TEXT_TOO_SHORT"],
@@ -151,7 +152,7 @@ class StandaloneValidator:
                 "TEXT_TOO_LONG"
             )
         
-        # Проверяем количество строк
+        # Check line count
         line_count = len(cleaned_text.split('\n'))
         if line_count > self.settings.TEXT_MAX_LINES:
             raise ValidationError(
@@ -159,15 +160,15 @@ class StandaloneValidator:
                 "TEXT_TOO_MANY_LINES"
             )
         
-        # Проверяем на спам-паттерны
+        # Check for spam patterns
         if check_patterns:
             self._check_forbidden_patterns(cleaned_text)
         
         return cleaned_text
     
     def validate_voice_file(self, file_size: int, duration: float) -> None:
-        """Валидация голосового файла."""
-        # Проверяем размер файла
+        """Voice file validation."""
+        # Check file size
         size_mb = file_size / (1024 * 1024)
         if size_mb > self.settings.VOICE_MAX_SIZE_MB:
             raise ValidationError(
@@ -175,7 +176,7 @@ class StandaloneValidator:
                 "VOICE_TOO_LARGE"
             )
         
-        # Проверяем длительность
+        # Check duration
         if duration > self.settings.VOICE_MAX_DURATION_SEC:
             raise ValidationError(
                 self.ERROR_MESSAGES["VOICE_TOO_LONG"].format(limit=self.settings.VOICE_MAX_DURATION_SEC),
@@ -189,26 +190,26 @@ class StandaloneValidator:
             )
     
     def validate_transcribed_text(self, text: str) -> str:
-        """Валидация транскрибированного текста."""
+        """Transcribed text validation."""
         if not text or not text.strip():
             raise ValidationError(
                 self.ERROR_MESSAGES["TRANSCRIPTION_EMPTY"],
                 "TRANSCRIPTION_EMPTY"
             )
         
-        # Применяем стандартную валидацию текста, но без проверки на спам
+        # Apply standard text validation, but without spam check
         return self.validate_text(text, check_patterns=False)
 
 
 class ValidationTester:
-    """Класс для тестирования валидации"""
+    """Class for validation testing."""
     
     def __init__(self):
         self.validator = StandaloneValidator()
         self.test_results = []
     
     def log_test(self, test_name: str, passed: bool, details: str = ""):
-        """Логирует результат теста"""
+        """Logs test result."""
         status = "✅ PASS" if passed else "❌ FAIL"
         self.test_results.append((test_name, passed))
         print(f"{status} {test_name}")
@@ -216,99 +217,99 @@ class ValidationTester:
             print(f"    {details}")
     
     def test_text_validation_basic(self):
-        """Тест базовой валидации текста"""
-        print("\n🔤 Тестирование текстовой валидации:")
+        """Test basic text validation."""
+        print("\n🔤 Testing text validation:")
         
         test_cases = [
-            ("Обычный текст", "Привет! Как дела?", True),
-            ("Пустой текст", "", False),
-            ("Только пробелы", "   ", False),
-            ("Слишком длинный текст", "А" * 5000, False),
-            ("Много строк", "\n".join(["строка"] * 60), False),
-            ("Спам символы", "а" * 60, False),
-            ("Эмодзи текст", "Привет! 😊 Как дела?", True),
-            ("Текст с числами", "У меня 5 яблок и 3 апельсина", True),
+            ("Normal text", "Hello! How are you?", True),
+            ("Empty text", "", False),
+            ("Spaces only", "   ", False),
+            ("Too long text", "A" * 5000, False),
+            ("Many lines", "\n".join(["line"] * 60), False),
+            ("Spam chars", "a" * 60, False),
+            ("Emoji text", "Hello! 😊 How are you?", True),
+            ("Text with numbers", "I have 5 apples and 3 oranges", True),
         ]
         
         for name, text, should_pass in test_cases:
             try:
                 result = self.validator.validate_text(text)
                 if should_pass:
-                    self.log_test(name, True, f"Результат: '{result[:30]}{'...' if len(result) > 30 else ''}'")
+                    self.log_test(name, True, f"Result: '{result[:30]}{'...' if len(result) > 30 else ''}'")
                 else:
-                    self.log_test(name, False, "Должна была быть ошибка")
+                    self.log_test(name, False, "Should have been an error")
             except ValidationError as e:
                 if not should_pass:
-                    self.log_test(name, True, f"Правильно отклонён: {e.message[:60]}...")
+                    self.log_test(name, True, f"Correctly rejected: {e.message[:60]}...")
                 else:
-                    self.log_test(name, False, f"Неожиданная ошибка: {e.message}")
+                    self.log_test(name, False, f"Unexpected error: {e.message}")
             except Exception as e:
-                self.log_test(name, False, f"Критическая ошибка: {e}")
+                self.log_test(name, False, f"Critical error: {e}")
     
     def test_voice_validation(self):
-        """Тест валидации голосовых сообщений"""
-        print("\n🎤 Тестирование валидации голосовых сообщений:")
+        """Test voice messages validation."""
+        print("\n🎤 Testing voice message validation:")
         
         test_cases = [
-            ("Нормальный файл", 1024 * 1024, 30.0, True),  # 1MB, 30 сек
-            ("Маленький файл", 1024, 1.0, True),  # 1KB, 1 сек
-            ("Большой файл", int(30 * 1024 * 1024), 60.0, False),  # 30MB, 60 сек
-            ("Длинное аудио", 1024 * 1024, 400.0, False),  # 1MB, 400 сек
-            ("Короткое аудио", 1024, 0.1, False),  # 1KB, 0.1 сек
-            ("Граничный размер", int(25 * 1024 * 1024), 60.0, True),  # ровно 25MB
-            ("Граничная длительность", 1024, 300.0, True),  # ровно 300 сек
+            ("Normal file", 1024 * 1024, 30.0, True),  # 1MB, 30 sec
+            ("Small file", 1024, 1.0, True),  # 1KB, 1 sec
+            ("Big file", int(30 * 1024 * 1024), 60.0, False),  # 30MB, 60 sec
+            ("Long audio", 1024 * 1024, 400.0, False),  # 1MB, 400 sec
+            ("Short audio", 1024, 0.1, False),  # 1KB, 0.1 sec
+            ("Borderline size", int(25 * 1024 * 1024), 60.0, True),  # exactly 25MB
+            ("Borderline duration", 1024, 300.0, True),  # exactly 300 sec
         ]
         
         for name, size, duration, should_pass in test_cases:
             try:
                 self.validator.validate_voice_file(size, duration)
                 if should_pass:
-                    self.log_test(name, True, f"{size/(1024*1024):.1f}MB, {duration}сек")
+                    self.log_test(name, True, f"{size/(1024*1024):.1f}MB, {duration}sec")
                 else:
-                    self.log_test(name, False, "Должна была быть ошибка")
+                    self.log_test(name, False, "Should have been an error")
             except ValidationError as e:
                 if not should_pass:
-                    self.log_test(name, True, f"Правильно отклонён: {e.message[:60]}...")
+                    self.log_test(name, True, f"Correctly rejected: {e.message[:60]}...")
                 else:
-                    self.log_test(name, False, f"Неожиданная ошибка: {e.message}")
+                    self.log_test(name, False, f"Unexpected error: {e.message}")
             except Exception as e:
-                self.log_test(name, False, f"Критическая ошибка: {e}")
+                self.log_test(name, False, f"Critical error: {e}")
     
     def test_transcription_validation(self):
-        """Тест валидации транскрибированного текста"""
-        print("\n📝 Тестирование валидации транскрибации:")
+        """Test transcribed text validation."""
+        print("\n📝 Testing transcription validation:")
         
         test_cases = [
-            ("Чистая транскрибация", "Привет, как дела?", True),
-            ("Транскрибация с артефактами", "эээ... ну... типа того...", True),
-            ("Пустая транскрибация", "", False),
-            ("Только пробелы", "   ", False),
-            ("Длинная транскрибация", "А" * 5000, False),
-            ("Много строк", "\n".join(["слово"] * 60), False),
+            ("Clean transcription", "Hello, how are you?", True),
+            ("Transcription with artifacts", "umm... well... like...", True),
+            ("Empty transcription", "", False),
+            ("Spaces only", "   ", False),
+            ("Long transcription", "A" * 5000, False),
+            ("Many lines", "\n".join(["word"] * 60), False),
         ]
         
         for name, text, should_pass in test_cases:
             try:
                 result = self.validator.validate_transcribed_text(text)
                 if should_pass:
-                    self.log_test(name, True, f"Результат: '{result[:30]}{'...' if len(result) > 30 else ''}'")
+                    self.log_test(name, True, f"Result: '{result[:30]}{'...' if len(result) > 30 else ''}'")
                 else:
-                    self.log_test(name, False, "Должна была быть ошибка")
+                    self.log_test(name, False, "Should have been an error")
             except ValidationError as e:
                 if not should_pass:
-                    self.log_test(name, True, f"Правильно отклонена: {e.message[:60]}...")
+                    self.log_test(name, True, f"Correctly rejected: {e.message[:60]}...")
                 else:
-                    self.log_test(name, False, f"Неожиданная ошибка: {e.message}")
+                    self.log_test(name, False, f"Unexpected error: {e.message}")
             except Exception as e:
-                self.log_test(name, False, f"Критическая ошибка: {e}")
+                self.log_test(name, False, f"Critical error: {e}")
     
     def test_rate_limiting(self):
-        """Тест rate limiting"""
-        print("\n⏰ Тестирование rate limiting:")
+        """Test rate limiting."""
+        print("\n⏰ Testing rate limiting:")
         
-        user_id = 99999  # тестовый ID
+        user_id = 99999  # test ID
         
-        # Тест: много быстрых запросов от одного пользователя
+        # Test: many fast requests from one user
         rate_limited = False
         requests_made = 0
         try:
@@ -318,86 +319,86 @@ class ValidationTester:
         except ValidationError as e:
             rate_limited = True
             self.log_test("Rate limiting per minute", True, 
-                         f"Заблокировано после {requests_made} запросов: {e.message[:50]}...")
+                         f"Blocked after {requests_made} requests: {e.message[:50]}...")
         
         if not rate_limited:
             self.log_test("Rate limiting per minute", False, 
-                         f"Rate limit не сработал после {requests_made} запросов")
+                         f"Rate limit did not trigger after {requests_made} requests")
     
     def test_edge_cases(self):
-        """Тест граничных случаев"""
-        print("\n🔍 Тестирование граничных случаев:")
+        """Test edge cases."""
+        print("\n🔍 Testing edge cases:")
         
-        # Граничные длины текста
+        # Edge cases for text length
         try:
-            # Минимальная длина
-            result = self.validator.validate_text("а")
-            self.log_test("Минимальная длина текста", True, "1 символ принят")
+            # Minimal length
+            result = self.validator.validate_text("a")
+            self.log_test("Minimal text length", True, "1 char accepted")
         except Exception as e:
-            self.log_test("Минимальная длина текста", False, str(e))
+            self.log_test("Minimal text length", False, str(e))
         
         try:
-            # Максимальная длина (но не спам)
-            max_text = ("Это предложение. " * 250)[:self.validator.settings.TEXT_MAX_LENGTH]
+            # Maximum length (but not spam)
+            max_text = ("This is a sentence. " * 250)[:self.validator.settings.TEXT_MAX_LENGTH]
             result = self.validator.validate_text(max_text)
-            self.log_test("Максимальная длина текста", True, f"{len(result)} символов принято")
+            self.log_test("Maximum text length", True, f"{len(result)} chars accepted")
         except Exception as e:
-            self.log_test("Максимальная длина текста", False, str(e))
+            self.log_test("Maximum text length", False, str(e))
         
-        # Граничные случаи для голоса
+        # Edge cases for voice
         try:
-            # Минимальная длительность
+            # Minimal duration
             self.validator.validate_voice_file(1024, self.validator.settings.VOICE_MIN_DURATION_SEC)
-            self.log_test("Минимальная длительность голоса", True, "0.5 сек принято")
+            self.log_test("Minimal voice duration", True, "0.5 sec accepted")
         except Exception as e:
-            self.log_test("Минимальная длительность голоса", False, str(e))
+            self.log_test("Minimal voice duration", False, str(e))
     
     def print_summary(self):
-        """Выводит итоговую сводку"""
+        """Prints final summary."""
         total_tests = len(self.test_results)
         passed_tests = sum(1 for _, passed in self.test_results if passed)
         failed_tests = total_tests - passed_tests
         
-        print(f"\n📊 Итоговая сводка:")
-        print(f"Всего тестов: {total_tests}")
-        print(f"✅ Прошло: {passed_tests}")
-        print(f"❌ Провалилось: {failed_tests}")
-        print(f"Успешность: {(passed_tests/total_tests*100):.1f}%")
+        print(f"\n📊 Final Summary:")
+        print(f"Total tests: {total_tests}")
+        print(f"✅ Passed: {passed_tests}")
+        print(f"❌ Failed: {failed_tests}")
+        print(f"Success rate: {(passed_tests/total_tests*100):.1f}%")
         
         if failed_tests == 0:
-            print("\n🎉 Все тесты прошли успешно! Логика валидации работает корректно.")
+            print("\n🎉 All tests passed successfully! Validation logic works correctly.")
         else:
-            print(f"\n⚠️  Найдено {failed_tests} проблем. Проверьте результаты выше.")
+            print(f"\n⚠️  Found {failed_tests} problems. Check results above.")
         
         return failed_tests == 0
 
 
 def main():
-    """Главная функция тестирования"""
-    print("🧪 Автономное тестирование логики валидации")
+    """Main testing function."""
+    print("🧪 Standalone Validation Logic Testing")
     print("=" * 50)
-    print("💡 Этот скрипт НЕ требует зависимостей проекта")
-    print("💡 Никаких внешних запросов НЕ делается")
-    print("💡 Ваши лимиты в безопасности!")
+    print("💡 This script does NOT require project dependencies")
+    print("💡 NO external requests are made")
+    print("💡 Your limits are safe!")
     print("=" * 50)
     
     tester = ValidationTester()
     
     try:
-        # Запускаем все тесты
+        # Run all tests
         tester.test_text_validation_basic()
         tester.test_voice_validation()
         tester.test_transcription_validation()
         tester.test_rate_limiting()
         tester.test_edge_cases()
         
-        # Выводим итоги
+        # Print summary
         success = tester.print_summary()
         
         return 0 if success else 1
         
     except Exception as e:
-        print(f"\n💥 Критическая ошибка при тестировании: {e}")
+        print(f"\n💥 Critical error during testing: {e}")
         return 2
 
 
