@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
-Извлечение ID пользователей, получивших заданную роль в указанные даты/диапазоне дат.
+Extraction of user IDs who received a specific role on specified dates/date range.
 
-Использование (примеры):
+Usage (examples):
     python standalone/extract_role_assignments.py --role admin --date 2025-11-01 --date 2025-11-03
     python standalone/extract_role_assignments.py --role user --from 2025-11-01 --to 2025-11-07 --csv out.csv
     python standalone/extract_role_assignments.py --role moderator --distinct
 
-Требования:
-    - Переменная окружения DATABASE_URL (.env поддерживается)
-    - Postgres, таблица authorized_users(user_id, role, created_at)
+Requirements:
+    - Environment variable DATABASE_URL (.env supported)
+    - Postgres, table authorized_users(user_id, role, created_at)
 
-Параметры:
-    --role       Роль для фильтрации (можно повторять флаг несколько раз)
-    --date       Конкретная дата YYYY-MM-DD (можно повторять флаг)
-    --from, --to Диапазон дат (включительно) YYYY-MM-DD
-    --csv        Путь к CSV-файлу для сохранения результата (по умолчанию вывод в stdout)
-    --distinct   Возвращать уникальные user_id
+Parameters:
+    --role       Role for filtering (flag can be repeated)
+    --date       Specific date YYYY-MM-DD (flag can be repeated)
+    --from, --to Date range (inclusive) YYYY-MM-DD
+    --csv        Path to CSV file to save result (default output to stdout)
+    --distinct   Return unique user_ids
 """
 
 import sys
@@ -28,7 +28,7 @@ import argparse
 import csv
 from datetime import datetime, date
 
-# Добавляем корень проекта в PYTHONPATH
+# Add project root to PYTHONPATH
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
@@ -41,30 +41,30 @@ load_dotenv()
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Извлекает user_id из authorized_users по роли и датам"
+        description="Extract user_ids from authorized_users by role and dates"
     )
     parser.add_argument(
         "--role",
         action="append",
         required=True,
-        help="Роль для фильтрации (можно указывать несколько раз)",
+        help="Role for filtering (can be specified multiple times)",
     )
     parser.add_argument(
         "--date",
         action="append",
-        help="Дата YYYY-MM-DD (можно указывать несколько раз)",
+        help="Date YYYY-MM-DD (can be specified multiple times)",
     )
-    parser.add_argument("--from", dest="date_from", help="Начальная дата YYYY-MM-DD")
-    parser.add_argument("--to", dest="date_to", help="Конечная дата YYYY-MM-DD")
+    parser.add_argument("--from", dest="date_from", help="Start date YYYY-MM-DD")
+    parser.add_argument("--to", dest="date_to", help="End date YYYY-MM-DD")
     parser.add_argument(
         "--csv",
         dest="csv_path",
-        help="Путь к CSV-файлу для сохранения результата",
+        help="Path to CSV file for saving result",
     )
     parser.add_argument(
         "--distinct",
         action="store_true",
-        help="Возвращать уникальные user_id",
+        help="Return unique user_ids",
     )
     return parser.parse_args()
 
@@ -73,7 +73,7 @@ def _parse_date(value: str) -> date:
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError:
-        raise argparse.ArgumentTypeError(f"Некорректная дата: {value}. Ожидается YYYY-MM-DD")
+        raise argparse.ArgumentTypeError(f"Invalid date: {value}. Expected YYYY-MM-DD")
 
 
 def validate_dates(args: argparse.Namespace) -> Tuple[Optional[Set[date]], Optional[date], Optional[date]]:
@@ -85,13 +85,13 @@ def validate_dates(args: argparse.Namespace) -> Tuple[Optional[Set[date]], Optio
     date_to = _parse_date(args.date_to) if args.date_to else None
 
     if dates_set and (date_from or date_to):
-        raise SystemExit("Нельзя одновременно использовать --date и --from/--to. Выберите один способ.")
+        raise SystemExit("Cannot use --date and --from/--to simultaneously. Choose one method.")
 
     if (date_from and not date_to) or (date_to and not date_from):
-        raise SystemExit("Для диапазона укажите оба параметра: --from и --to.")
+        raise SystemExit("For range, specify both parameters: --from and --to.")
 
     if date_from and date_to and date_from > date_to:
-        raise SystemExit("--from не может быть больше, чем --to.")
+        raise SystemExit("--from cannot be greater than --to.")
 
     return dates_set, date_from, date_to
 
@@ -104,8 +104,8 @@ async def fetch_user_ids(
     date_to: Optional[date] = None,
     distinct: bool = False,
 ) -> List[int]:
-    # Базовый запрос к таблице authorized_users
-    # created_at предполагается в UTC; фильтруем по дате (DATE(created_at))
+    # Basic query to authorized_users table
+    # created_at is assumed to be in UTC; filter by date (DATE(created_at))
     select_expr = "DISTINCT user_id" if distinct else "user_id"
     sql = f"""
         SELECT {select_expr}
@@ -115,14 +115,14 @@ async def fetch_user_ids(
     params: List[object] = [roles]
 
     if dates:
-        # Набор конкретных дат
+        # Set of specific dates
         sql += " AND DATE(created_at) = ANY($2)"
         params.append(list(dates))
     elif date_from and date_to:
         sql += " AND DATE(created_at) BETWEEN $2 AND $3"
         params.extend([date_from, date_to])
     else:
-        # Если даты не заданы — выбираем всех с данной ролью
+        # If dates not specified — select all with given role
         pass
 
     sql += " ORDER BY user_id"
@@ -136,13 +136,13 @@ async def main() -> None:
     roles = args.role
 
     if not roles:
-        raise SystemExit("Укажите хотя бы одну роль при помощи --role")
+        raise SystemExit("Specify at least one role using --role")
 
     dates_set, date_from, date_to = validate_dates(args)
 
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
-        raise SystemExit("DATABASE_URL не задана. Укажите в .env или окружении.")
+        raise SystemExit("DATABASE_URL not set. Specify in .env or environment.")
 
     conn: Optional[asyncpg.Connection] = None
     try:
@@ -158,23 +158,23 @@ async def main() -> None:
         )
 
         if args.csv_path:
-            # Сохраняем в CSV (одна колонка user_id)
+            # Save to CSV (one column user_id)
             with open(args.csv_path, "w", newline="", encoding="utf-8") as f:
                 writer = csv.writer(f)
                 writer.writerow(["user_id"])  # header
                 for uid in user_ids:
                     writer.writerow([uid])
-            print(f"✅ Сохранено {len(user_ids)} ID в {args.csv_path}")
+            print(f"✅ Saved {len(user_ids)} IDs to {args.csv_path}")
         else:
-            # Выводим в stdout по одному на строку
+            # Output to stdout one per line
             for uid in user_ids:
                 print(uid)
             if not user_ids:
-                print("(пусто)", file=sys.stderr)
+                print("(empty)", file=sys.stderr)
     except asyncpg.PostgresConnectionError as e:
-        raise SystemExit(f"Не удалось подключиться к БД: {e}")
+        raise SystemExit(f"Failed to connect to DB: {e}")
     except Exception as e:
-        raise SystemExit(f"Ошибка: {e}")
+        raise SystemExit(f"Error: {e}")
     finally:
         if conn:
             await conn.close()

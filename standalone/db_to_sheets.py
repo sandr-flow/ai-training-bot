@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 """
-Периодическая выгрузка статистики из БД в Google Sheets.
+Periodic statistics export from DB to Google Sheets.
 
-Требования окружения (.env):
+Environment requirements (.env):
   - DATABASE_URL=postgresql+asyncpg://...
-  - ОДИН из вариантов аутентификации сервис-аккаунта:
-      - GSPREAD_SERVICE_ACCOUNT_FILE=./gsa.json         (путь к JSON ключу)
-      - GSPREAD_SERVICE_ACCOUNT_JSON={...}               (сам JSON строкой)
-      - GSPREAD_SERVICE_ACCOUNT_JSON_B64=base64(...)     (тот же JSON в base64)
-  - GSHEETS_SPREADSHEET_ID=...              (ID существующей таблицы, опционально)
-  - GSHEETS_SPREADSHEET_NAME=EMCO Stats     (название таблицы, если ID не задан)
-  - GSHEETS_ALLOW_CREATE=true               (разрешить авто-создание при отсутствии, опционально)
-  - EXPORT_INTERVAL_SECONDS=900             (интервал в секундах)
+  - ONE of the service account authentication options:
+      - GSPREAD_SERVICE_ACCOUNT_FILE=./gsa.json         (path to JSON key)
+      - GSPREAD_SERVICE_ACCOUNT_JSON={...}               (JSON string)
+      - GSPREAD_SERVICE_ACCOUNT_JSON_B64=base64(...)     (same JSON in base64)
+  - GSHEETS_SPREADSHEET_ID=...              (ID of existing sheet, optional)
+  - GSHEETS_SPREADSHEET_NAME=EMCO Stats     (sheet name if ID not set)
+  - GSHEETS_ALLOW_CREATE=true               (allow auto-creation if missing, optional)
+  - EXPORT_INTERVAL_SECONDS=900             (interval in seconds)
 
-Страницы (листы) Google Sheets:
+Sheets:
   - Summary
   - UsersByRole
   - RatingsByQuestion
   - CaseStatistics
   - TableStats
+  - UserComments
+  - UserStatistics
 """
 
 import asyncio
@@ -38,12 +40,12 @@ import gspread
 from gspread.exceptions import SpreadsheetNotFound
 from google.oauth2.service_account import Credentials
 
-# Обеспечиваем доступность корня проекта в sys.path
+# Ensure project root is in sys.path
 project_root = Path(__file__).parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-# Локальный реюз существующего анализатора
+# Local reuse of existing analyzer
 from standalone.db_analyzer import DatabaseAnalyzer
 
 
@@ -58,7 +60,7 @@ class ExportSettings(BaseSettings):
     GSHEETS_SPREADSHEET_ID: str | None = Field(default=None)
     GSHEETS_SPREADSHEET_NAME: str = Field(...)
     EXPORT_INTERVAL_SECONDS: int = Field(900)
-    GSHEETS_SHARE_WITH: str | None = Field(default=None, description="Email для шаринга таблицы (опционально)")
+    GSHEETS_SHARE_WITH: str | None = Field(default=None, description="Email to share the sheet with (optional)")
     GSHEETS_ALLOW_CREATE: bool = Field(default=True)
 
     model_config = {
@@ -74,8 +76,8 @@ SHEET_TITLES = {
     'ratings_by_question': 'RatingsByQuestion',
     'case_statistics': 'CaseStatistics',
     'table_stats': 'TableStats',
-    'user_comments': 'Комментарии',
-    'user_statistics': 'СтатистикаПользователей',
+    'user_comments': 'UserComments',
+    'user_statistics': 'UserStatistics',
 }
 
 
@@ -95,36 +97,36 @@ def _clear_and_update(ws: gspread.Worksheet, rows: List[List[Any]]) -> None:
 
 def _format_summary_rows(now_iso: str, db_size_info: Dict[str, Any], agg: Dict[str, Any]) -> List[List[Any]]:
     rows: List[List[Any]] = [
-        ['Время генерации', now_iso],
-        ['Размер базы данных', db_size_info.get('database_size', '')],
+        ['Generation Time', now_iso],
+        ['Database Size', db_size_info.get('database_size', '')],
         [],
     ]
 
     users_by_role = agg.get('users_by_role', {})
-    rows.append(['Пользователи по ролям:'])
-    rows.append(['Роль', 'Количество'])
+    rows.append(['Users by Role:'])
+    rows.append(['Role', 'Count'])
     for role, cnt in users_by_role.items():
         rows.append([role, cnt])
     rows.append([])
 
     activity = agg.get('user_activity', {})
     if activity:
-        rows.append(['Активность пользователей:'])
-        rows.append(['Всего активных пользователей', activity.get('total_active_users', 0)])
-        rows.append(['Пользователей с оценками', activity.get('users_with_ratings', 0)])
-        rows.append(['Пользователей с активностью по кейсам', activity.get('users_with_case_activity', 0)])
+        rows.append(['User Activity:'])
+        rows.append(['Total Active Users', activity.get('total_active_users', 0)])
+        rows.append(['Users with Ratings', activity.get('users_with_ratings', 0)])
+        rows.append(['Users with Case Activity', activity.get('users_with_case_activity', 0)])
     return rows
 
 
 def _format_users_by_role_rows(agg: Dict[str, Any]) -> List[List[Any]]:
-    rows: List[List[Any]] = [['Роль', 'Количество']]
+    rows: List[List[Any]] = [['Role', 'Count']]
     for role, cnt in agg.get('users_by_role', {}).items():
         rows.append([role, cnt])
     return rows
 
 
 def _format_ratings_by_question_rows(agg: Dict[str, Any]) -> List[List[Any]]:
-    rows: List[List[Any]] = [['Вопрос', 'Всего ответов', 'Средняя оценка', 'Мин', 'Макс']]
+    rows: List[List[Any]] = [['Question', 'Total Responses', 'Average Rating', 'Min', 'Max']]
     for item in agg.get('ratings_by_question', []):
         rows.append([
             item.get('question', ''),
@@ -137,7 +139,7 @@ def _format_ratings_by_question_rows(agg: Dict[str, Any]) -> List[List[Any]]:
 
 
 def _format_case_statistics_rows(agg: Dict[str, Any]) -> List[List[Any]]:
-    rows: List[List[Any]] = [['Кейс', 'Тип статистики', 'Уникальных пользователей', 'Всего случаев']]
+    rows: List[List[Any]] = [['Case', 'Stat Type', 'Unique Users', 'Total Occurrences']]
     for item in agg.get('case_statistics', []):
         rows.append([
             item.get('case_id', ''),
@@ -149,15 +151,15 @@ def _format_case_statistics_rows(agg: Dict[str, Any]) -> List[List[Any]]:
 
 
 def _format_table_stats_rows(table_stats: Dict[str, Any]) -> List[List[Any]]:
-    rows: List[List[Any]] = [['Таблица', 'Есть', 'Количество записей']]
+    rows: List[List[Any]] = [['Table', 'Exists', 'Record Count']]
     for table_name, info in table_stats.items():
         exists = info.get('exists', True)
-        rows.append([table_name, 'Да' if exists else 'Нет', info.get('row_count', 0) if exists else 0])
+        rows.append([table_name, 'Yes' if exists else 'No', info.get('row_count', 0) if exists else 0])
     return rows
 
 
 def _format_user_comments_rows(comments: List[Dict[str, Any]]) -> List[List[Any]]:
-    rows: List[List[Any]] = [['Пользователь (ID)', 'Комментарий', 'Дата/время']]
+    rows: List[List[Any]] = [['User (ID)', 'Comment', 'Date/Time']]
     for row in comments:
         rows.append([
             row.get('user_id', ''),
@@ -168,15 +170,15 @@ def _format_user_comments_rows(comments: List[Dict[str, Any]]) -> List[List[Any]
 
 
 def _format_user_statistics_rows(user_stats: List[Dict[str, Any]]) -> List[List[Any]]:
-    """Форматирует детальную статистику по пользователям"""
+    """Formats detailed user statistics."""
     rows: List[List[Any]] = [[
-        'ID', 'Username', 'Имя', 'Фамилия', 'Роль', 'Дата регистрации',
-        'career_dialog (начато)', 'career_dialog (завершено)',
-        'fb_employee (начато)', 'fb_employee (завершено)',
-        'fb_peer (начато)', 'fb_peer (завершено)',
-        'Проходил опрос', 'Количество оценок', 'Средняя оценка', 'Последняя оценка',
-        'Приглашение отправлено', 'Дата приглашения',
-        'Комментариев', 'Последний комментарий'
+        'ID', 'Username', 'First Name', 'Last Name', 'Role', 'Registration Date',
+        'career_dialog (started)', 'career_dialog (completed)',
+        'fb_employee (started)', 'fb_employee (completed)',
+        'fb_peer (started)', 'fb_peer (completed)',
+        'Took Survey', 'Ratings Count', 'Avg Rating', 'Last Rating',
+        'Invite Sent', 'Invite Date',
+        'Comments Count', 'Last Comment'
     ]]
     
     for user in user_stats:
@@ -193,11 +195,11 @@ def _format_user_statistics_rows(user_stats: List[Dict[str, Any]]) -> List[List[
             user.get('fb_employee_completed', 0),
             user.get('fb_peer_started', 0),
             user.get('fb_peer_completed', 0),
-            'Да' if user.get('has_ratings', False) else 'Нет',
+            'Yes' if user.get('has_ratings', False) else 'No',
             user.get('rating_count', 0),
             round(user.get('avg_rating', 0), 2) if user.get('avg_rating') else 0,
             user.get('last_rating_date', 'n/a'),
-            'Да' if user.get('invite_sent', False) else 'Нет',
+            'Yes' if user.get('invite_sent', False) else 'No',
             user.get('invite_sent_at', 'n/a'),
             user.get('comment_count', 0),
             user.get('last_comment_date', 'n/a'),
@@ -213,7 +215,7 @@ async def _export_once(settings: ExportSettings) -> None:
         db_size = await analyzer.get_database_size()
         table_stats = await analyzer.get_table_statistics()
         agg = await analyzer.get_aggregated_statistics()
-        # Комментарии пользователей
+        # User comments
         comments_query = """
         SELECT user_id, comment, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS UTC') as created_at
         FROM rating_comments
@@ -222,7 +224,7 @@ async def _export_once(settings: ExportSettings) -> None:
         comments_rows = await analyzer.conn.fetch(comments_query)  # type: ignore[attr-defined]
         user_comments: List[Dict[str, Any]] = [dict(r) for r in comments_rows]
         
-        # Детальная статистика по пользователям
+        # Detailed user statistics
         user_stats_query = """
         WITH user_case_stats AS (
             SELECT 
@@ -289,8 +291,8 @@ async def _export_once(settings: ExportSettings) -> None:
         user_statistics: List[Dict[str, Any]] = [dict(r) for r in user_stats_rows]
         
         
-        # Попытка получить данные пользователей из Telegram (username, first_name, last_name)
-        # Используем прямые HTTP запросы к API, чтобы не конфликтовать с задеплоенным ботом
+        # Try to get user data from Telegram (username, first_name, last_name)
+        # Using direct HTTP requests to API to avoid conflict with deployed bot
         try:
             import aiohttp
             bot_token = os.getenv('BOT_TOKEN')
@@ -298,7 +300,7 @@ async def _export_once(settings: ExportSettings) -> None:
                 async with aiohttp.ClientSession() as session:
                     for user in user_statistics:
                         try:
-                            # Используем getChat метод напрямую через HTTP API
+                            # Use getChat method directly via HTTP API
                             url = f"https://api.telegram.org/bot{bot_token}/getChat"
                             params = {"chat_id": user['user_id']}
                             async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=5)) as resp:
@@ -318,18 +320,18 @@ async def _export_once(settings: ExportSettings) -> None:
                                     user['first_name'] = 'n/a'
                                     user['last_name'] = 'n/a'
                         except Exception:
-                            # Если не удалось получить данные, ставим n/a
+                            # If failed to get data, set n/a
                             user['username'] = 'n/a'
                             user['first_name'] = 'n/a'
                             user['last_name'] = 'n/a'
             else:
-                # Если токен не найден, ставим n/a для всех
+                # If token not found, set n/a for all
                 for user in user_statistics:
                     user['username'] = 'n/a'
                     user['first_name'] = 'n/a'
                     user['last_name'] = 'n/a'
         except Exception as e:
-            print(f"⚠️ Не удалось получить данные пользователей из Telegram: {e}")
+            print(f"⚠️ Failed to get user data from Telegram: {e}")
             for user in user_statistics:
                 user['username'] = 'n/a'
                 user['first_name'] = 'n/a'
@@ -337,7 +339,7 @@ async def _export_once(settings: ExportSettings) -> None:
     finally:
         await analyzer.disconnect()
 
-    # Формируем Credentials из файла или из JSON/BASE64 переменных
+    # Form Credentials from file or JSON/BASE64 variables
     scopes = [
         'https://www.googleapis.com/auth/spreadsheets',
         'https://www.googleapis.com/auth/drive',
@@ -353,9 +355,9 @@ async def _export_once(settings: ExportSettings) -> None:
     elif settings.GSPREAD_SERVICE_ACCOUNT_FILE:
         creds = Credentials.from_service_account_file(settings.GSPREAD_SERVICE_ACCOUNT_FILE, scopes=scopes)
     else:
-        raise ValueError("Не задан способ аутентификации: требуется один из GSPREAD_SERVICE_ACCOUNT_FILE | _JSON | _JSON_B64")
+        raise ValueError("Authentication method not set: requires one of GSPREAD_SERVICE_ACCOUNT_FILE | _JSON | _JSON_B64")
     gc = gspread.authorize(creds)
-    # Открываем таблицу по ID (если задан), иначе по имени
+    # Open spreadsheet by ID (if set), otherwise by name
     if settings.GSHEETS_SPREADSHEET_ID:
         sh = gc.open_by_key(settings.GSHEETS_SPREADSHEET_ID)
     else:
@@ -363,7 +365,7 @@ async def _export_once(settings: ExportSettings) -> None:
             sh = gc.open(settings.GSHEETS_SPREADSHEET_NAME)
         except SpreadsheetNotFound:
             if not settings.GSHEETS_ALLOW_CREATE:
-                raise RuntimeError("Таблица не найдена, а авто-создание запрещено (GSHEETS_ALLOW_CREATE=false)")
+                raise RuntimeError("Spreadsheet not found and auto-creation is disabled (GSHEETS_ALLOW_CREATE=false)")
             sh = gc.create(settings.GSHEETS_SPREADSHEET_NAME)
             if settings.GSHEETS_SHARE_WITH:
                 try:
@@ -401,26 +403,24 @@ async def _export_once(settings: ExportSettings) -> None:
     ws_user_stats = _ensure_worksheet(sh, SHEET_TITLES['user_statistics'])
     _clear_and_update(ws_user_stats, _format_user_statistics_rows(user_statistics))
 
-    print(f"✅ Экспорт в Google Sheets завершен: {now_iso}")
+    print(f"✅ Export to Google Sheets completed: {now_iso}")
 
 
 async def main() -> None:
     settings = ExportSettings()
     interval = max(30, int(settings.EXPORT_INTERVAL_SECONDS))
     print(
-        f"Запуск экспортера: каждые {interval} секунд в '{settings.GSHEETS_SPREADSHEET_NAME}'"
+        f"Starting exporter: every {interval} seconds to '{settings.GSHEETS_SPREADSHEET_NAME}'"
     )
 
-    # Первый запуск сразу
+    # First run immediately
     while True:
         try:
             await _export_once(settings)
         except Exception as e:
-            print(f"❌ Ошибка экспорта: {e}")
+            print(f"❌ Export error: {e}")
         await asyncio.sleep(interval)
 
 
 if __name__ == '__main__':
     asyncio.run(main())
-
-

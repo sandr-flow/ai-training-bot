@@ -1,33 +1,33 @@
 #!/usr/bin/env python3
 """
-Экспорт истории диалогов пользователей из БД в файлы.
+Export user conversation history from DB to files.
 
-Скрипт безопасен для параллельной работы с основным ботом - использует только READ операции.
+Script is safe for parallel execution with main bot - uses READ operations only.
 
-Использование:
-    python standalone/export_conversations.py [опции]
+Usage:
+    python standalone/export_conversations.py [options]
 
-Опции:
-    --user-id USER_ID       Экспортировать только для конкретного пользователя
-    --provider PROVIDER     Фильтр по типу провайдера (openai, gemini, etc)
-    --output-dir DIR        Директория для сохранения (по умолчанию: ./exports/conversations)
-    --format FORMAT         Формат вывода: json, txt, both (по умолчанию: both)
-    --date-from DATE        Начальная дата (YYYY-MM-DD)
-    --date-to DATE          Конечная дата (YYYY-MM-DD)
-    --include-active        Включить активные (незавершенные) сессии
-    --include-finished      Включить завершенные сессии (по умолчанию: True)
+Options:
+    --user-id USER_ID       Export for specific user only
+    --provider PROVIDER     Filter by provider type (openai, gemini, etc)
+    --output-dir DIR        Output directory (default: ./exports/conversations)
+    --format FORMAT         Output format: json, txt, both (default: both)
+    --date-from DATE        Start date (YYYY-MM-DD)
+    --date-to DATE          End date (YYYY-MM-DD)
+    --include-active        Include active (unfinished) sessions
+    --include-finished      Include finished sessions (default: True)
 
-Примеры:
-    # Экспорт всех диалогов
+Examples:
+    # Export all dialogues
     python standalone/export_conversations.py
 
-    # Экспорт для конкретного пользователя
+    # Export for specific user
     python standalone/export_conversations.py --user-id 123456789
 
-    # Экспорт только завершенных диалогов за ноябрь 2024
+    # Export only finished dialogues for November 2024
     python standalone/export_conversations.py --date-from 2024-11-01 --date-to 2024-11-30
 
-    # Экспорт только в JSON формате
+    # Export in JSON format only
     python standalone/export_conversations.py --format json
 """
 
@@ -60,14 +60,14 @@ class ExportSettings(BaseSettings):
 
 
 def normalize_db_url(database_url: str) -> str:
-    """Нормализуем URL для asyncpg"""
+    """Normalize URL for asyncpg."""
     if database_url.startswith("postgresql+asyncpg://"):
         return database_url.replace("postgresql+asyncpg://", "postgresql://")
     return database_url
 
 
 def format_datetime(dt) -> str:
-    """Форматирует datetime в читаемый формат"""
+    """Formats datetime to readable format."""
     if dt is None:
         return "N/A"
     if hasattr(dt, 'strftime'):
@@ -83,17 +83,17 @@ class ConversationExporter:
         self.output_dir.mkdir(parents=True, exist_ok=True)
     
     async def connect(self):
-        """Подключение к базе данных"""
+        """Connect to database."""
         url = normalize_db_url(self.settings.DATABASE_URL)
-        print(f"🔗 Подключение к базе данных...")
+        print(f"🔗 Connecting to database...")
         self.conn = await asyncpg.connect(url, timeout=30)
-        print("✅ Подключение установлено")
+        print("✅ Connection established")
     
     async def disconnect(self):
-        """Отключение от базы данных"""
+        """Disconnect from database."""
         if self.conn:
             await self.conn.close()
-            print("🔌 Соединение закрыто")
+            print("🔌 Connection closed")
     
     async def get_conversations(
         self,
@@ -105,10 +105,10 @@ class ConversationExporter:
         include_finished: bool = True,
     ) -> List[Dict[str, Any]]:
         """
-        Получает диалоги из БД с фильтрацией.
+        Gets conversations from DB with filtering.
         
         Returns:
-            Список записей диалогов
+            List of conversation records
         """
         query = """
         SELECT 
@@ -127,32 +127,32 @@ class ConversationExporter:
         params = []
         param_idx = 1
         
-        # Фильтр по user_id
+        # User ID filter
         if user_id is not None:
             query += f" AND user_id = ${param_idx}"
             params.append(user_id)
             param_idx += 1
         
-        # Фильтр по provider_type
+        # Provider type filter
         if provider_type:
             query += f" AND provider_type = ${param_idx}"
             params.append(provider_type)
             param_idx += 1
         
-        # Фильтр по датам
+        # Date filters
         if date_from:
             query += f" AND created_at >= ${param_idx}"
-            # Конвертируем строку в datetime объект для asyncpg
+            # Convert string to datetime object for asyncpg
             params.append(datetime.strptime(f"{date_from} 00:00:00", "%Y-%m-%d %H:%M:%S"))
             param_idx += 1
         
         if date_to:
             query += f" AND created_at <= ${param_idx}"
-            # Конвертируем строку в datetime объект для asyncpg
+            # Convert string to datetime object for asyncpg
             params.append(datetime.strptime(f"{date_to} 23:59:59", "%Y-%m-%d %H:%M:%S"))
             param_idx += 1
         
-        # Фильтр по статусу (активные/завершенные)
+        # Status filter (active/finished)
         status_conditions = []
         if include_active:
             status_conditions.append("finished_at IS NULL")
@@ -164,7 +164,7 @@ class ConversationExporter:
         
         query += " ORDER BY user_id, provider_type, created_at ASC"
         
-        print(f"📊 Выполнение запроса к БД...")
+        print(f"📊 Executing DB query...")
         rows = await self.conn.fetch(query, *params)
         
         conversations = []
@@ -180,12 +180,12 @@ class ConversationExporter:
                 'finished_at': row['finished_at'],
             })
         
-        print(f"✅ Получено {len(conversations)} сообщений")
+        print(f"✅ Retrieved {len(conversations)} messages")
         return conversations
     
     def group_conversations(self, conversations: List[Dict[str, Any]]) -> Dict[int, Dict[str, List[Dict[str, Any]]]]:
         """
-        Группирует диалоги по пользователям и провайдерам.
+        Groups conversations by user and provider.
         
         Returns:
             {user_id: {provider_type: [messages]}}
@@ -200,7 +200,7 @@ class ConversationExporter:
         return dict(grouped)
     
     def export_to_json(self, user_id: int, provider: str, messages: List[Dict[str, Any]]):
-        """Экспортирует диалог в JSON формат"""
+        """Exports dialogue to JSON format."""
         filename = self.output_dir / f"user_{user_id}_{provider}.json"
         
         export_data = {
@@ -211,7 +211,7 @@ class ConversationExporter:
             'conversations': []
         }
         
-        # Группируем по сессиям (по finished_at)
+        # Group by session (by finished_at)
         current_session = []
         sessions = []
         
@@ -225,7 +225,7 @@ class ConversationExporter:
                 'finished_at': format_datetime(msg['finished_at']),
             })
             
-            # Если сообщение завершено, начинаем новую сессию
+            # If message is finished, start new session
             if msg['finished_at'] is not None:
                 sessions.append({
                     'session_start': format_datetime(current_session[0]['created_at']) if current_session else None,
@@ -234,7 +234,7 @@ class ConversationExporter:
                 })
                 current_session = []
         
-        # Добавляем незавершенную сессию, если есть
+        # Add unfinished session if exists
         if current_session:
             sessions.append({
                 'session_start': format_datetime(current_session[0]['created_at']) if current_session else None,
@@ -250,60 +250,60 @@ class ConversationExporter:
         print(f"  📄 JSON: {filename}")
     
     def export_to_text(self, user_id: int, provider: str, messages: List[Dict[str, Any]]):
-        """Экспортирует диалог в текстовый формат"""
+        """Exports dialogue to text format."""
         filename = self.output_dir / f"user_{user_id}_{provider}.txt"
         
         with open(filename, 'w', encoding='utf-8') as f:
             f.write(f"=" * 80 + "\n")
-            f.write(f"ИСТОРИЯ ДИАЛОГОВ\n")
+            f.write(f"CONVERSATION HISTORY\n")
             f.write(f"=" * 80 + "\n\n")
-            f.write(f"Пользователь ID: {user_id}\n")
-            f.write(f"Провайдер: {provider}\n")
-            f.write(f"Всего сообщений: {len(messages)}\n")
-            f.write(f"Дата экспорта: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}\n")
+            f.write(f"User ID: {user_id}\n")
+            f.write(f"Provider: {provider}\n")
+            f.write(f"Total messages: {len(messages)}\n")
+            f.write(f"Export date: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}\n")
             f.write(f"\n" + "=" * 80 + "\n\n")
             
             current_session_num = 1
             last_finished_at = None
             
             for i, msg in enumerate(messages, 1):
-                # Начало новой сессии
+                # Start of new session
                 if last_finished_at is not None and msg['finished_at'] != last_finished_at:
                     current_session_num += 1
                     f.write(f"\n{'─' * 80}\n")
-                    f.write(f"СЕССИЯ #{current_session_num}\n")
+                    f.write(f"SESSION #{current_session_num}\n")
                     f.write(f"{'─' * 80}\n\n")
                 
-                # Если это первое сообщение
+                # If this is the first message
                 if i == 1:
-                    f.write(f"СЕССИЯ #{current_session_num}\n")
+                    f.write(f"SESSION #{current_session_num}\n")
                     f.write(f"{'─' * 80}\n\n")
                 
-                # Форматируем роль
+                # Format role
                 role_display = {
-                    'user': '👤 ПОЛЬЗОВАТЕЛЬ',
-                    'assistant': '🤖 АССИСТЕНТ',
-                    'system': '⚙️ СИСТЕМА'
+                    'user': '👤 USER',
+                    'assistant': '🤖 ASSISTANT',
+                    'system': '⚙️ SYSTEM'
                 }.get(msg['role'], msg['role'].upper())
                 
                 f.write(f"[{format_datetime(msg['created_at'])}] {role_display}:\n")
                 f.write(f"{msg['content']}\n")
                 
-                # Метаданные, если есть
+                # Metadata if present
                 if msg['metadata']:
-                    f.write(f"\n  📎 Метаданные: {json.dumps(msg['metadata'], ensure_ascii=False)}\n")
+                    f.write(f"\n  📎 Metadata: {json.dumps(msg['metadata'], ensure_ascii=False)}\n")
                 
                 f.write(f"\n")
                 
                 last_finished_at = msg['finished_at']
             
-            # Статус последней сессии
+            # Status of the last session
             if messages:
                 last_msg = messages[-1]
                 if last_msg['finished_at']:
-                    f.write(f"\n✅ Сессия завершена: {format_datetime(last_msg['finished_at'])}\n")
+                    f.write(f"\n✅ Session finished: {format_datetime(last_msg['finished_at'])}\n")
                 else:
-                    f.write(f"\n⏳ Сессия активна\n")
+                    f.write(f"\n⏳ Session active\n")
         
         print(f"  📝 TXT: {filename}")
     
@@ -317,23 +317,23 @@ class ConversationExporter:
         include_active: bool = False,
         include_finished: bool = True,
     ):
-        """Экспортирует все диалоги с заданными фильтрами"""
-        print(f"\n🚀 Начало экспорта диалогов")
-        print(f"📁 Директория вывода: {self.output_dir.absolute()}")
-        print(f"📋 Формат: {output_format}")
+        """Exports all conversations with filters."""
+        print(f"\n🚀 Starting conversations export")
+        print(f"📁 Output dir: {self.output_dir.absolute()}")
+        print(f"📋 Format: {output_format}")
         
         if user_id:
-            print(f"👤 Фильтр по пользователю: {user_id}")
+            print(f"👤 User filter: {user_id}")
         if provider_type:
-            print(f"🔧 Фильтр по провайдеру: {provider_type}")
+            print(f"🔧 Provider filter: {provider_type}")
         if date_from:
-            print(f"📅 С даты: {date_from}")
+            print(f"📅 From date: {date_from}")
         if date_to:
-            print(f"📅 По дату: {date_to}")
+            print(f"📅 To date: {date_to}")
         
         print()
         
-        # Получаем диалоги
+        # Get conversations
         conversations = await self.get_conversations(
             user_id=user_id,
             provider_type=provider_type,
@@ -344,19 +344,19 @@ class ConversationExporter:
         )
         
         if not conversations:
-            print("⚠️ Диалоги не найдены")
+            print("⚠️ No conversations found")
             return
         
-        # Группируем по пользователям и провайдерам
+        # Group by user and provider
         grouped = self.group_conversations(conversations)
         
-        print(f"\n📊 Найдено пользователей: {len(grouped)}")
+        print(f"\n📊 Users found: {len(grouped)}")
         
-        # Экспортируем
+        # Export
         total_files = 0
         for uid, providers in grouped.items():
             for provider, messages in providers.items():
-                print(f"\n👤 User {uid} | {provider} ({len(messages)} сообщений)")
+                print(f"\n👤 User {uid} | {provider} ({len(messages)} messages)")
                 
                 if output_format in ['json', 'both']:
                     self.export_to_json(uid, provider, messages)
@@ -366,25 +366,25 @@ class ConversationExporter:
                     self.export_to_text(uid, provider, messages)
                     total_files += 1
         
-        print(f"\n✅ Экспорт завершен! Создано файлов: {total_files}")
-        print(f"📁 Файлы сохранены в: {self.output_dir.absolute()}")
+        print(f"\n✅ Export completed! Files created: {total_files}")
+        print(f"📁 Files saved in: {self.output_dir.absolute()}")
 
 
 async def main():
     parser = argparse.ArgumentParser(
-        description="Экспорт истории диалогов пользователей из БД",
+        description="Export user conversation history from DB",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__
     )
     
-    parser.add_argument('--user-id', type=int, help='Экспортировать только для конкретного пользователя')
-    parser.add_argument('--provider', type=str, help='Фильтр по типу провайдера')
-    parser.add_argument('--output-dir', type=str, default='./exports/conversations', help='Директория для сохранения')
-    parser.add_argument('--format', type=str, choices=['json', 'txt', 'both'], default='both', help='Формат вывода')
-    parser.add_argument('--date-from', type=str, help='Начальная дата (YYYY-MM-DD)')
-    parser.add_argument('--date-to', type=str, help='Конечная дата (YYYY-MM-DD)')
-    parser.add_argument('--include-active', action='store_true', help='Включить активные (незавершенные) сессии')
-    parser.add_argument('--no-finished', action='store_true', help='Исключить завершенные сессии')
+    parser.add_argument('--user-id', type=int, help='Export for specific user only')
+    parser.add_argument('--provider', type=str, help='Filter by provider type')
+    parser.add_argument('--output-dir', type=str, default='./exports/conversations', help='Directory for saving')
+    parser.add_argument('--format', type=str, choices=['json', 'txt', 'both'], default='both', help='Output format')
+    parser.add_argument('--date-from', type=str, help='Start date (YYYY-MM-DD)')
+    parser.add_argument('--date-to', type=str, help='End date (YYYY-MM-DD)')
+    parser.add_argument('--include-active', action='store_true', help='Include active (unfinished) sessions')
+    parser.add_argument('--no-finished', action='store_true', help='Exclude finished sessions')
     
     args = parser.parse_args()
     
