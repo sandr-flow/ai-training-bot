@@ -1,3 +1,5 @@
+"""Authentication and database migration services."""
+
 from __future__ import annotations
 
 import logging
@@ -7,25 +9,23 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+# Re-export for backward compatibility
+from app.db import normalize_db_url
 
-def normalize_db_url(database_url: Optional[str]) -> Optional[str]:
-    """Конвертирует sqlalchemy-style async URL в asyncpg URL при необходимости."""
-    if not database_url:
-        return database_url
-    return database_url.replace("postgresql+asyncpg://", "postgresql://")
+__all__ = ["normalize_db_url", "run_migrations"]
 
 
 def run_migrations(logger: logging.Logger, database_url: Optional[str] = None) -> None:
-    """Запускает миграции Alembic для инициализации/обновления схемы БД."""
+    """Run Alembic migrations to initialize/update database schema."""
     if not database_url:
-        logger.info("DATABASE_URL не задан, миграции пропущены")
+        logger.info("DATABASE_URL not set, migrations skipped")
         return
 
     project_root = Path(__file__).resolve().parents[2]
     alembic_ini = project_root / "alembic.ini"
 
     if not alembic_ini.exists():
-        logger.warning("Файл alembic.ini не найден, миграции пропущены")
+        logger.warning("alembic.ini file not found, migrations skipped")
         return
 
     try:
@@ -33,10 +33,10 @@ def run_migrations(logger: logging.Logger, database_url: Optional[str] = None) -
 
         importlib.import_module("alembic")
     except ModuleNotFoundError:
-        logger.error("❌ Alembic НЕ УСТАНОВЛЕН! Таблицы БД не будут созданы. Установите: pip install alembic sqlalchemy")
+        logger.error("Alembic NOT INSTALLED! Database tables will not be created. Install: pip install alembic sqlalchemy")
         return
     except Exception as e:
-        logger.warning("Не удалось инициализировать Alembic: %s", e)
+        logger.warning("Failed to initialize Alembic: %s", e)
         return
 
     env = dict(os.environ)
@@ -50,24 +50,24 @@ def run_migrations(logger: logging.Logger, database_url: Optional[str] = None) -
     command = [sys.executable, "-m", "alembic", "upgrade", "head"]
 
     try:
-        logger.info("⏳ Применение миграций БД...")
+        logger.info("Applying database migrations...")
         result = subprocess.run(
             command,
             cwd=str(project_root),
             capture_output=True,
             text=True,
-            timeout=300,  # Увеличил с 60 до 300 секунд (5 минут)
+            timeout=300,  # Increased from 60 to 300 seconds (5 minutes)
             env=env,
             check=False,
         )
         if result.returncode != 0:
             logger.error(
-                "❌ Ошибка при применении миграций:\n%s",
+                "Error applying migrations:\n%s",
                 result.stderr.strip() or result.stdout.strip() or "unknown error",
             )
             return
-        logger.info("✅ Миграции БД применены успешно (conversations, fsm_storage)")
+        logger.info("Database migrations applied successfully (conversations, fsm_storage)")
     except subprocess.TimeoutExpired:
-        logger.warning("❌ Превышено время ожидания применения миграций (>300s)")
+        logger.warning("Migration timeout exceeded (>300s)")
     except Exception as e:
-        logger.warning("❌ Не удалось применить миграции БД: %s", e)
+        logger.warning("Failed to apply database migrations: %s", e)
