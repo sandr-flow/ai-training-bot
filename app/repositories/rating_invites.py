@@ -1,37 +1,41 @@
+"""Repository for managing survey invitation locks.
+
+Ensures that a user receives an invitation only once.
+"""
+
 from __future__ import annotations
 
-from app.config.settings import Settings
-from app.services.auth import normalize_db_url
+import logging
 
+from app.db import db
 
-async def _connect():
-    settings = Settings()
-    if not settings.DATABASE_URL:
-        return None
-    import asyncpg
-    url = normalize_db_url(settings.DATABASE_URL)
-    return await asyncpg.connect(url, timeout=10)
+logger = logging.getLogger(__name__)
 
 
 async def acquire_rating_invite_lock(user_id: int) -> bool:
-    """Пытается вставить запись для пользователя. Возвращает True, если это первый раз.
-    Используем уникальный primary key для атомарности.
+    """Attempt to acquire invitation lock for user.
+    
+    Uses unique primary key for atomicity:
+    if record already exists, INSERT will fail.
+    
+    Args:
+        user_id: Telegram user ID.
+        
+    Returns:
+        True if this is the first invitation (record created),
+        False if user has already been invited.
     """
-    conn = await _connect()
-    if conn is None:
+    if not db.is_connected:
         return False
+    
     try:
-        try:
-            await conn.execute(
-                """
-                insert into rating_invites (user_id) values ($1)
-                """,
-                user_id,
-            )
-            return True
-        except Exception:
-            return False
-    finally:
-        await conn.close()
-
-
+        await db.execute(
+            """
+            INSERT INTO rating_invites (user_id) VALUES ($1)
+            """,
+            user_id,
+        )
+        return True
+    except Exception:
+        # UniqueViolation or other error — user already invited
+        return False

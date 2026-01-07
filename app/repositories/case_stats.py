@@ -1,60 +1,71 @@
+"""Repository for working with case completion statistics."""
+
 from __future__ import annotations
 
-from typing import Optional
+import logging
 
-from app.config.settings import Settings
-from app.services.auth import normalize_db_url
+from app.db import db
 
-
-async def _connect():
-    settings = Settings()
-    if not settings.DATABASE_URL:
-        return None
-    import asyncpg
-    url = normalize_db_url(settings.DATABASE_URL)
-    return await asyncpg.connect(url, timeout=10)
-
+logger = logging.getLogger(__name__)
 
 VALID_STATS = {"started", "completed", "out_of_moves", "auto_finished"}
 
 
 async def increment_case_stat(user_id: int, case_id: str, stat: str) -> None:
+    """Increment statistics counter for user and case.
+    
+    Args:
+        user_id: Telegram user ID.
+        case_id: Case identifier (e.g., "fb_employee").
+        stat: Statistic type from VALID_STATS.
+        
+    Raises:
+        ValueError: If stat is not in allowed list.
+    """
     if stat not in VALID_STATS:
-        raise ValueError("Unknown stat")
-    conn = await _connect()
-    if conn is None:
-        return None
+        raise ValueError(f"Unknown stat: {stat}")
+    
+    if not db.is_connected:
+        return
+    
     try:
-        await conn.execute(
+        await db.execute(
             """
-            insert into case_stats (user_id, case_id, stat, cnt)
-            values ($1, $2, $3, 1)
-            on conflict (user_id, case_id, stat)
-            do update set cnt = case_stats.cnt + 1, updated_at = now()
+            INSERT INTO case_stats (user_id, case_id, stat, cnt)
+            VALUES ($1, $2, $3, 1)
+            ON CONFLICT (user_id, case_id, stat)
+            DO UPDATE SET cnt = case_stats.cnt + 1, updated_at = now()
             """,
             user_id,
             case_id,
             stat,
         )
-    finally:
-        await conn.close()
+    except Exception as e:
+        logger.error(f"Error incrementing stat {stat} for {user_id}/{case_id}: {e}")
 
 
 async def has_any_completed(user_id: int) -> bool:
-    conn = await _connect()
-    if conn is None:
+    """Check if user has completed at least one case.
+    
+    Args:
+        user_id: Telegram user ID.
+        
+    Returns:
+        True if there is at least one completion.
+    """
+    if not db.is_connected:
         return False
+    
     try:
-        row = await conn.fetchrow(
+        row = await db.fetchrow(
             """
-            select 1 from case_stats
-            where user_id = $1 and stat = 'completed' and cnt > 0
-            limit 1
+            SELECT 1 FROM case_stats
+            WHERE user_id = $1 AND stat = 'completed' AND cnt > 0
+            LIMIT 1
             """,
             user_id,
         )
         return row is not None
-    finally:
-        await conn.close()
-
-
+    except Exception as e:
+        logger.error(f"Error checking completions for {user_id}: {e}")
+        return False
