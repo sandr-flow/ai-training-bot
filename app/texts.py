@@ -85,7 +85,7 @@ class Texts:
 🎯 *Твоя задача:* Провести карьерный диалог — поговорить с сотрудником про его развитие и карьеру в компании.
 """
 
-    # Theory placeholder (DEPRECATED: PDF теперь отправляется сразу при нажатии на "Ознакомиться с теорией")
+    # Theory placeholder (DEPRECATED: PDF is now sent immediately when pressing "Study theory")
     THEORY_PLACEHOLDER: str = """📚 *Памятка по методике*
 
 PDF-файл с детальной памяткой отправляется автоматически!"""

@@ -4,73 +4,73 @@ from functools import wraps
 from typing import Any, Callable, Awaitable
 
 try:
-    # Опциональный импорт для определения типов; если недоступен, используем утиную типизацию
+    # Optional import for type definition; if not available, use duck typing
     from aiogram.types import Message, CallbackQuery  # type: ignore
-except Exception:  # pragma: no cover - безопасный фолбэк если aiogram не импортирован
+except Exception:  # pragma: no cover - safe fallback if aiogram is not imported
     Message = None  # type: ignore
     CallbackQuery = None  # type: ignore
 
-# Публичные объекты метрик
+# Public metric objects
 METRIC_UPDATES_TOTAL = Counter(
     "bot_updates_total",
-    "Количество обработанных апдейтов Telegram",
+    "Total number of Telegram updates processed",
 )
 
 METRIC_HANDLER_LATENCY = Histogram(
     "bot_handler_latency_seconds",
-    "Время обработки хэндлеров",
+    "Handler processing time",
     buckets=(0.01, 0.05, 0.1, 0.3, 1, 3, 10),
 )
 
-# Метрики с указаниями для наблюдаемости по кейсам/шагам/типам
+# Metrics with labels for observability by case/step/type
 HANDLER_UPDATES = Counter(
     "bot_handler_updates_total",
-    "Количество обработанных апдейтов по кейсам/шагам",
+    "Total number of updates processed by case/step",
     ["case", "step", "type"],
 )
 
 HANDLER_LATENCY_LABELED = Histogram(
     "bot_handler_latency_seconds_labeled",
-    "Время обработки хэндлеров по кейсам/шагам",
+    "Handler processing time by case/step",
     ["case", "step", "type"],
     buckets=(0.01, 0.05, 0.1, 0.3, 1, 3, 10),
 )
 
-# Метрики валидации входных данных
+# Input data validation metrics
 VALIDATION_ERRORS_TOTAL = Counter(
     "bot_validation_errors_total",
-    "Общее количество ошибок валидации входных данных",
+    "Total number of input validation errors",
     ["error_type", "input_type"],
 )
 
 INPUT_SIZE_HISTOGRAM = Histogram(
     "bot_input_size_bytes",
-    "Распределение размеров входных данных",
+    "Distribution of input data sizes",
     ["input_type"],
     buckets=(100, 500, 1000, 2000, 5000, 10000, 25000, 50000, 100000),
 )
 
 RATE_LIMIT_BLOCKS_TOTAL = Counter(
     "bot_rate_limit_blocks_total", 
-    "Количество заблокированных запросов по rate limit",
+    "Total number of requests blocked by rate limit",
     ["limit_type"],
 )
 
 
 def start_metrics(port: int) -> None:
-    """Запускает HTTP-сервер Prometheus на указанном порту."""
+    """Start Prometheus HTTP server on the specified port."""
     start_http_server(port)
 
 
 def _detect_event_type(*args: Any, **kwargs: Any) -> str:
-    """Попытка определить тип события для подписей метрик."""
-    # Сначала проверяем kwargs
+    """Attempt to detect event type for metric labels."""
+    # First check kwargs
     for key in ("message", "callback_query", "event"):
         obj = kwargs.get(key)
         if obj is not None:
             return _map_obj_to_type(obj)
 
-    # Фолбэк: сканируем позиционные аргументы
+    # Fallback: scan positional arguments
     for obj in args:
         t = _map_obj_to_type(obj)
         if t != "other":
@@ -86,7 +86,7 @@ def _map_obj_to_type(obj: Any) -> str:
             return "callback_query"
     except Exception:
         pass
-    # Утиная типизация как фолбэк
+    # Duck typing as fallback
     if hasattr(obj, "text"):
         return "message"
     if hasattr(obj, "data") and hasattr(obj, "message"):
@@ -95,11 +95,11 @@ def _map_obj_to_type(obj: Any) -> str:
 
 
 def measure(case: str, step: str) -> Callable[[Callable[..., Awaitable[Any]]], Callable[..., Awaitable[Any]]]:
-    """Декоратор для сбора метрик по хэндлерам.
+    """Decorator to collect metrics for handlers.
 
-    - Увеличивает глобальный счётчик METRIC_UPDATES_TOTAL
-    - Увеличивает метрику HANDLER_UPDATES с указаниями case/step/type
-    - Наблюдает за задержкой в HANDLER_LATENCY_LABELED
+    - Increments global counter METRIC_UPDATES_TOTAL
+    - Increments HANDLER_UPDATES metric with labels case/step/type
+    - Observes latency in HANDLER_LATENCY_LABELED
     """
 
     def decorator(func: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
@@ -115,7 +115,5 @@ def measure(case: str, step: str) -> Callable[[Callable[..., Awaitable[Any]]], C
             finally:
                 elapsed = time.perf_counter() - start
                 HANDLER_LATENCY_LABELED.labels(**labels).observe(elapsed)
-
-        return wrapper
 
     return decorator
