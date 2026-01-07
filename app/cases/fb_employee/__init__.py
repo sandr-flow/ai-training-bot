@@ -1,1 +1,1 @@
-"""Кейс 'ОС Сотруднику' (ПРОВД-диалог)."""
+"""Case 'Feedback to Employee' (PROVD dialogue)."""
