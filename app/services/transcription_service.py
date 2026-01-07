@@ -1,6 +1,4 @@
-"""
-Сервис для транскрибации голосовых сообщений через OpenAI API.
-"""
+"""Service for transcribing voice messages via OpenAI API."""
 
 import asyncio
 import logging
@@ -13,15 +11,15 @@ logger = logging.getLogger(__name__)
 
 
 async def transcribe_voice_ogg(bytes_io: BytesIO) -> str:
-    """Транскрибирует голосовое через OpenAI gpt-4o-transcribe с ретраями и таймаутом."""
+    """Transcribe voice message via OpenAI gpt-4o-transcribe with retries and timeout."""
     settings = Settings()
     client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
     async def _call_once(model_name: str) -> str:
         try:
-            # openai-python метод синхронный — оборачиваем в executor
+            # openai-python method is synchronous — wrap in executor
             def _sync_call():
-                # Важно: у BytesIO должен быть name с расширением
+                # Important: BytesIO must have name with extension
                 bytes_io.seek(0)
                 file_tuple = ("audio.ogg", bytes_io, "audio/ogg")
                 result = client.audio.transcriptions.create(
@@ -46,13 +44,13 @@ async def transcribe_voice_ogg(bytes_io: BytesIO) -> str:
     last_text = ""
     for attempt in range(1, max_retries + 1):
         try:
-            # Первая попытка — основная модель
+            # First attempt — primary model
             last_text = await asyncio.wait_for(_call_once("gpt-4o-transcribe"), timeout=timeout_sec)
             if last_text:
                 return last_text
             else:
                 logger.info("Transcribe empty result on attempt %d/%d", attempt, max_retries)
-                # Fallback-модель при пустом ответе
+                # Fallback model on empty response
                 last_text = await asyncio.wait_for(_call_once("whisper-1"), timeout=timeout_sec)
                 if last_text:
                     logger.info("Transcribe succeeded with fallback model 'whisper-1' on attempt %d/%d", attempt, max_retries)

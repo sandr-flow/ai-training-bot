@@ -1,4 +1,4 @@
-"""Упрощённый сервис валидации пользовательского ввода."""
+"""Simplified user input validation service."""
 
 from typing import Optional
 
@@ -8,7 +8,7 @@ from app.config.settings import Settings
 
 
 class ValidationError(Exception):
-    """Исключение валидации с пользовательским сообщением."""
+    """Validation exception with user message."""
 
     def __init__(self, message: str, error_code: str = "VALIDATION_ERROR"):
         self.message = message
@@ -17,13 +17,13 @@ class ValidationError(Exception):
 
 
 class InputValidator:
-    """Проверяет только те ограничения, которые критичны для диалога."""
+    """Validates only constraints critical for dialogue."""
 
     ERROR_MESSAGES = {
-        "TEXT_TOO_LONG": "📝 Сообщение слишком длинное (макс. {limit} символов). Попробуйте сократить.",
-        "TEXT_TOO_SHORT": "📝 Сообщение слишком короткое. Напишите что-нибудь содержательное.",
-        "VOICE_TOO_LARGE": "🎤 Аудиофайл слишком большой (макс. {limit}МБ). Запишите покороче.",
-        "VOICE_MISSING": "🎤 Не удалось получить голосовое сообщение.",
+        "TEXT_TOO_LONG": "📝 Message too long (max {limit} characters). Try to shorten it.",
+        "TEXT_TOO_SHORT": "📝 Message too short. Write something meaningful.",
+        "VOICE_TOO_LARGE": "🎤 Audio file too large (max {limit}MB). Record a shorter one.",
+        "VOICE_MISSING": "🎤 Could not get voice message.",
     }
 
     def __init__(self, settings: Optional[Settings] = None):
@@ -36,7 +36,7 @@ class InputValidator:
         return self.ERROR_MESSAGES["VOICE_TOO_LARGE"].format(limit=self.settings.VOICE_MAX_SIZE_MB)
 
     def validate_text(self, text: str) -> str:
-        """Возвращает очищенный текст, проверяя только длину."""
+        """Return cleaned text, checking only length."""
 
         cleaned_text = (text or "").strip()
         length = len(cleaned_text)
@@ -50,24 +50,24 @@ class InputValidator:
         return cleaned_text
 
     def validate_voice_file(self, file_size: int, duration: float | None = None) -> None:
-        """Проверяет только размер аудио-файла."""
+        """Check only audio file size."""
 
         size_mb = file_size / (1024 * 1024)
         if size_mb > self.settings.VOICE_MAX_SIZE_MB:
             raise ValidationError(self._format_voice_too_large(), "VOICE_TOO_LARGE")
 
     def validate_transcribed_text(self, text: str) -> str:
-        """Используется тем же образом, что и validate_text."""
+        """Used the same way as validate_text."""
 
         return self.validate_text(text)
 
     async def validate_and_process_text(self, message: Message) -> str:
-        """Готовит текст к передаче в диалоговую модель."""
+        """Prepare text for passing to dialogue model."""
 
         return self.validate_text(message.text or "")
 
     async def validate_and_process_voice(self, message: Message) -> None:
-        """Проверяет, что голосовой ввод пригоден для транскрибации."""
+        """Check that voice input is suitable for transcription."""
 
         if not message.voice:
             raise ValidationError(self.ERROR_MESSAGES["VOICE_MISSING"], "VOICE_MISSING")
