@@ -1,63 +1,63 @@
 # Unit Tests
 
-Тесты компонентов проекта (pytest/pytest-asyncio).
+Project component tests using pytest/pytest-asyncio.
 
 ## Repositories
 
-- **test_authorized_users_repository.py** - тесты репозитория авторизованных пользователей
-  - Подключение к БД
-  - Получение роли пользователя
-  - Создание/обновление пользователя
-  - Обработка ошибок БД
+- **test_authorized_users_repository.py** — authorized users repository tests
+  - Database connection
+  - User role retrieval
+  - User creation/update
+  - Database error handling
 
 ## Keyboards & Callbacks
 
-- **test_callbacks.py** - тесты упаковки/распаковки callback данных
-  - Упаковка с префиксом и данными
-  - Распаковка и парсинг
-  - Обработка edge cases
+- **test_callbacks.py** — callback data packing/unpacking tests
+  - Packing with prefix and data
+  - Unpacking and parsing
+  - Edge case handling
 
 ## Middlewares
 
-- **test_errors_middleware.py** - тесты middleware обработки ошибок
-  - Перехват исключений
-  - Логирование ошибок
-  - Отправка friendly сообщений пользователю
-  - Graceful fallback при ошибках БД
+- **test_errors_middleware.py** — error handling middleware tests
+  - Exception interception
+  - Error logging
+  - Sending friendly messages to users
+  - Graceful fallback on database errors
 
 ## Services
 
-- **test_validation_service.py** - тесты сервиса валидации входных данных
-  - Валидация текстовых сообщений (длина, строки)
-  - Валидация голосовых сообщений (размер, длительность)
+- **test_validation_service.py** — input validation service tests
+  - Text message validation (length, lines)
+  - Voice message validation (size, duration)
   - Rate limiting
-  - Custom правила валидации
+  - Custom validation rules
 
 ## AI Response Parsing
 
-- **test_parse_ai_response.py** - тесты парсинга ответов от AI моделей
-  - Парсинг JSON ответов
-  - Обработка ошибок парсинга
-  - Fallback значения для всех трёх кейсов (fb_peer, fb_employee, career_dialog)
+- **test_parse_ai_response.py** — AI model response parsing tests
+  - JSON response parsing
+  - Parse error handling
+  - Fallback values for all three cases (fb_peer, fb_employee, career_dialog)
 
-## Запуск тестов
+## Running Tests
 
 ```bash
-# Все тесты
+# All tests
 pytest
 
-# Конкретный тест
+# Specific test
 pytest tests/test_validation_service.py
 
-# С логированием
+# With verbose output
 pytest -v
 
-# С покрытием
+# With coverage
 pytest --cov=app
 ```
 
-## Требования
+## Requirements
 
 - pytest >= 8.0
 - pytest-asyncio >= 0.23
-- Зависит от requirements.txt
+- See requirements.txt for all dependencies
