@@ -1,30 +1,27 @@
-# Деплой на Amvera
+# Deploying to Amvera
 
-Пошаговая инструкция для развёртывания бота на Amvera с webhook режимом.
+Step-by-step guide for deploying the bot on Amvera with webhook mode.
 
-## Шаг 1: Подготовка репозитория
+## Step 1: Repository Preparation
 
-Убедитесь, что в репозитории есть:
-- `bot.py` - точка входа
-- `amvera.yml` - конфигурация для Amvera (Python 3.10)
-- `requirements.txt` - зависимости
-- `.env.example` - шаблон переменных окружения
+Ensure your repository contains:
+- `bot.py` — entry point
+- `requirements.txt` — dependencies
+- `.env.example` — environment variable template
 
-Всё это уже в проекте.
+## Step 2: Create Project on Amvera
 
-## Шаг 2: Создание проекта на Amvera
+1. Go to https://amvera.ru
+2. Create a new project
+3. Connect your GitHub repository
+4. Select branch (usually `main`)
+5. Amvera will automatically detect Python from `requirements.txt`
 
-1. Перейти на https://amvera.ru
-2. Создать новый проект
-3. Подключить GitHub репозиторий
-4. Выбрать ветку (обычно `main`)
-5. Amvera автоматически обнаружит `amvera.yml`
+## Step 3: Environment Variables
 
-## Шаг 3: Переменные окружения
+Add all variables from `.env` in the Amvera dashboard:
 
-В панели Amvera добавить все переменные из `.env`:
-
-### Обязательные
+### Required
 
 ```
 BOT_TOKEN=your_telegram_bot_token
@@ -33,14 +30,14 @@ AUTH_PASSWORD_USER=your_user_password
 AUTH_PASSWORD_ADMIN=your_admin_password
 ```
 
-### AI Провайдеры
+### AI Providers
 
 ```
 OPENAI_API_KEY=sk-your-key
 GEMINI_API_KEY=your-gemini-key
 ```
 
-### Webhook (обязательно для Amvera)
+### Webhook (required for Amvera)
 
 ```
 WEBHOOK_ENABLED=true
@@ -49,19 +46,19 @@ WEBHOOK_PATH=/webhook
 WEBHOOK_PORT=80
 ```
 
-Заменить `your-app-name` на реальное имя приложения в Amvera.
+Replace `your-app-name` with your actual Amvera application name.
 
-### Google Sheets (опционально)
+### Google Sheets (optional)
 
-**Вариант 1: Путь к файлу**
+**Option 1: File Path**
 ```
 GSPREAD_SERVICE_ACCOUNT_FILE=gsa.json
 ```
-Файл `gsa.json` должен быть в корне проекта.
+The `gsa.json` file must be in the project root.
 
-**Вариант 2: Base64 кодирование (рекомендуется)**
+**Option 2: Base64 Encoding (recommended)**
 
-Закодировать `gsa.json` в base64:
+Encode `gsa.json` to base64:
 ```bash
 # Linux/macOS
 base64 gsa.json > gsa.b64
@@ -72,12 +69,12 @@ $content = Get-Content gsa.json -Raw
 [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($content))
 ```
 
-Добавить в Amvera:
+Add to Amvera:
 ```
 GSPREAD_SERVICE_ACCOUNT_JSON_B64=your_base64_encoded_json
 ```
 
-Дополнительно:
+Additional settings:
 ```
 GSHEETS_SPREADSHEET_ID=your_spreadsheet_id
 GSHEETS_SPREADSHEET_NAME=EMCO Stats
@@ -85,7 +82,7 @@ GSHEETS_SHARE_WITH=email1@example.com,email2@example.com
 SHEETS_EXPORT_ENABLED=true
 ```
 
-### Мониторинг (опционально)
+### Monitoring (optional)
 
 ```
 SENTRY_DSN=https://your-sentry-dsn
@@ -93,93 +90,93 @@ SENTRY_ENV=production
 METRICS_PORT=8000
 ```
 
-## Шаг 4: Первый деплой
+## Step 4: First Deployment
 
-После добавления всех переменных:
+After adding all variables:
 
-1. Нажать "Deploy" в панели Amvera
-2. Подождать сборки и запуска (1-3 минуты)
-3. Проверить логи на наличие ошибок
+1. Click "Deploy" in the Amvera dashboard
+2. Wait for build and startup (1-3 minutes)
+3. Check logs for errors
 
-## Шаг 5: Проверка
+## Step 5: Verification
 
 ```bash
-# Проверить health check
+# Check health endpoint
 curl https://your-app-name.amvera.ru/health
-# Должен вернуть: OK
+# Should return: OK
 
-# Проверить webhook у Telegram
+# Check Telegram webhook status
 curl https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getWebhookInfo
 ```
 
-В логах должны быть сообщения:
+Expected log messages:
 ```
-Запуск в режиме webhook
-Webhook установлен: https://your-app-name.amvera.ru/webhook
-Webhook сервер запущен на порту 80
+Starting in webhook mode
+Webhook set: https://your-app-name.amvera.ru/webhook
+Webhook server started on port 80
 ```
 
-## Шаг 6: Обновление после изменений
+## Step 6: Updating After Changes
 
 ```bash
 git add .
-git commit -m "Описание изменений"
+git commit -m "Description of changes"
 git push origin main
 ```
 
-Amvera автоматически:
-1. Соберёт новую версию
-2. Запустит новый контейнер
-3. Отправит SIGTERM старому контейнеру
-4. Дождётся graceful shutdown (до 30 сек)
-5. Переключит трафик
+Amvera automatically:
+1. Builds new version
+2. Starts new container
+3. Sends SIGTERM to old container
+4. Waits for graceful shutdown (up to 30 sec)
+5. Switches traffic
 
-**Время простоя:** < 5 секунд
-**Потеря сообщений:** 0 (Telegram хранит в очереди)
+**Downtime:** < 5 seconds  
+**Message loss:** 0 (Telegram queues messages)
 
-## Локальная разработка
+## Local Development
 
-Для локального тестирования используйте polling:
+For local testing, use polling mode:
 
 ```bash
 # .env
 WEBHOOK_ENABLED=false
-DATABASE_URL=  (пусто для MemoryStorage)
+DATABASE_URL=  (empty for MemoryStorage)
 ```
 
 ```bash
 python bot.py
 ```
 
-## Отладка
+## Troubleshooting
 
-**Webhook не работает:**
-1. Проверить `WEBHOOK_HOST` (полная HTTPS ссылка)
-2. Проверить логи Amvera
-3. Проверить firewall/DNS
+**Webhook not working:**
+1. Verify `WEBHOOK_HOST` (must be full HTTPS URL)
+2. Check Amvera logs
+3. Check firewall/DNS
 
-**Потеря сообщений:**
-- Убедиться что `drop_pending_updates=False` (уже установлено)
-- Проверить логи при shutdown
+**Message loss:**
+- Ensure `drop_pending_updates=False` (already set)
+- Check shutdown logs
 
-**Долгое завершение:**
-- Нормально! Бот завершает текущие задачи перед остановкой
+**Slow shutdown:**
+- Normal! Bot completes current tasks before stopping
 
-**Ошибка PostgreSQL SSL: "tlsv1 alert no application protocol"**
+**PostgreSQL SSL error: "tlsv1 alert no application protocol"**
 
-Проблема возникает при использовании `psycopg2` с `libpq` версии 17+. Amvera требует версию 16.
+This occurs when using `psycopg2` with `libpq` version 17+. Amvera requires version 16.
 
-**Решение (уже применено в проекте):**
-1. В `requirements.txt` зафиксирована версия `psycopg2-binary==2.9.9` (libpq v16)
-2. В `alembic/env.py` добавлены параметры:
+**Solution (already applied in project):**
+1. `requirements.txt` pins `psycopg2-binary==2.9.9` (libpq v16)
+2. `alembic/env.py` includes parameters:
    ```python
    'sslmode': 'prefer',
-   'gssencmode': 'disable',  # Отключает GSS шифрование
+   'gssencmode': 'disable',  # Disables GSS encryption
    'connect_timeout': 30
    ```
-3. В storage классах (`PostgresFSMStorage`, `PostgresStorage`) настроены SSL параметры для `asyncpg`
+3. Storage classes (`PostgresFSMStorage`, `PostgresStorage`) configure SSL for `asyncpg`
 
-**Если проблема всё равно возникает:**
-- Проверить, что в логах используется `psycopg2-binary==2.9.9`
-- Убедиться, что переменная `DATABASE_URL` корректна
-- Добавить в переменные окружения: `DATABASE_SSL_MODE=prefer`
+**If the issue persists:**
+- Verify logs show `psycopg2-binary==2.9.9`
+- Confirm `DATABASE_URL` is correct
+- Add environment variable: `DATABASE_SSL_MODE=prefer`
