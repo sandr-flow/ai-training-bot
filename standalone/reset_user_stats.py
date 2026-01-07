@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Служебный скрипт для сброса статистики пользователя.
-Позволяет тестировать логику опроса для "новых" пользователей.
+Utility script to reset user statistics.
+Allows testing survey logic for "new" users.
 
-Использование:
+Usage:
     python reset_user_stats.py <user_id>
-    python reset_user_stats.py --all  # Сброс для всех пользователей (ОСТОРОЖНО!)
+    python reset_user_stats.py --all  # Reset for all users (CAUTION!)
 
-Примеры:
+Examples:
     python reset_user_stats.py 123456789
     python reset_user_stats.py --all
 """
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-# Добавляем корневую директорию проекта в путь
+# Add project root to path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
@@ -27,11 +27,11 @@ from app.services.auth import normalize_db_url
 
 
 async def reset_user_stats(user_id: Optional[int] = None, reset_all: bool = False) -> None:
-    """Сброс статистики пользователя или всех пользователей."""
+    """Reset statistics for a user or all users."""
     settings = Settings()
     
     if not settings.DATABASE_URL:
-        print("❌ DATABASE_URL не настроен в .env файле")
+        print("❌ DATABASE_URL not set in .env file")
         return
     
     url = normalize_db_url(settings.DATABASE_URL)
@@ -39,31 +39,31 @@ async def reset_user_stats(user_id: Optional[int] = None, reset_all: bool = Fals
     try:
         conn = await asyncpg.connect(url, timeout=10)
     except Exception as e:
-        print(f"❌ Ошибка подключения к БД: {e}")
+        print(f"❌ DB connection error: {e}")
         return
     
     try:
         if reset_all:
-            print("🔄 Сброс статистики для ВСЕХ пользователей...")
+            print("🔄 Resetting statistics for ALL users...")
             
-            # Сброс счетчиков кейсов
+            # Reset case counters
             result1 = await conn.execute("DELETE FROM case_stats")
-            print(f"   Удалено записей case_stats: {result1.split()[-1]}")
+            print(f"   Deleted case_stats records: {result1.split()[-1]}")
             
-            # Сброс приглашений к опросу
+            # Reset rating invites
             result2 = await conn.execute("DELETE FROM rating_invites") 
-            print(f"   Удалено записей rating_invites: {result2.split()[-1]}")
+            print(f"   Deleted rating_invites records: {result2.split()[-1]}")
             
-            # Сброс оценок (опционально - раскомментируйте если нужно)
+            # Reset ratings (optional - uncomment if needed)
             # result3 = await conn.execute("DELETE FROM bot_ratings")
-            # print(f"   Удалено записей bot_ratings: {result3.split()[-1]}")
+            # print(f"   Deleted bot_ratings records: {result3.split()[-1]}")
             
-            print("✅ Статистика всех пользователей сброшена!")
+            print("✅ Statistics for all users reset!")
             
         elif user_id:
-            print(f"🔄 Сброс статистики для пользователя {user_id}...")
+            print(f"🔄 Resetting statistics for user {user_id}...")
             
-            # Проверяем, есть ли данные пользователя
+            # Check if user data exists
             stats_count = await conn.fetchval(
                 "SELECT COUNT(*) FROM case_stats WHERE user_id = $1", user_id
             )
@@ -74,51 +74,51 @@ async def reset_user_stats(user_id: Optional[int] = None, reset_all: bool = Fals
                 "SELECT COUNT(*) FROM bot_ratings WHERE user_id = $1", user_id
             )
             
-            print(f"   Найдено записей case_stats: {stats_count}")
-            print(f"   Найдено записей rating_invites: {invite_exists}")
-            print(f"   Найдено записей bot_ratings: {ratings_count}")
+            print(f"   Found case_stats records: {stats_count}")
+            print(f"   Found rating_invites records: {invite_exists}")
+            print(f"   Found bot_ratings records: {ratings_count}")
             
             if stats_count == 0 and invite_exists == 0 and ratings_count == 0:
-                print("   Пользователь уже выглядит как новый (нет данных)")
+                print("   User already looks like new (no data)")
                 return
             
-            # Сброс счетчиков кейсов
+            # Reset case counters
             result1 = await conn.execute(
                 "DELETE FROM case_stats WHERE user_id = $1", user_id
             )
-            print(f"   Удалено записей case_stats: {result1.split()[-1]}")
+            print(f"   Deleted case_stats records: {result1.split()[-1]}")
             
-            # Сброс приглашений к опросу
+            # Reset rating invites
             result2 = await conn.execute(
                 "DELETE FROM rating_invites WHERE user_id = $1", user_id
             )
-            print(f"   Удалено записей rating_invites: {result2.split()[-1]}")
+            print(f"   Deleted rating_invites records: {result2.split()[-1]}")
             
-            # Сброс оценок (опционально - раскомментируйте если нужно)
+            # Reset ratings (optional - uncomment if needed)
             # result3 = await conn.execute(
             #     "DELETE FROM bot_ratings WHERE user_id = $1", user_id
             # )
-            # print(f"   Удалено записей bot_ratings: {result3.split()[-1]}")
+            # print(f"   Deleted bot_ratings records: {result3.split()[-1]}")
             
-            print(f"✅ Статистика пользователя {user_id} сброшена!")
-            print("   Теперь этот пользователь будет получать приглашение к опросу после первого завершенного кейса")
+            print(f"✅ Statistics for user {user_id} reset!")
+            print("   This user will now receive a survey invite after the first completed case")
         
         else:
-            print("❌ Не указан user_id или флаг --all")
+            print("❌ user_id or --all flag not specified")
             
     except Exception as e:
-        print(f"❌ Ошибка выполнения запросов: {e}")
+        print(f"❌ Error executing queries: {e}")
         
     finally:
         await conn.close()
 
 
 async def show_user_stats(user_id: int) -> None:
-    """Показать текущую статистику пользователя."""
+    """Show current statistics for a user."""
     settings = Settings()
     
     if not settings.DATABASE_URL:
-        print("❌ DATABASE_URL не настроен в .env файле")
+        print("❌ DATABASE_URL not set in .env file")
         return
     
     url = normalize_db_url(settings.DATABASE_URL)
@@ -126,13 +126,13 @@ async def show_user_stats(user_id: int) -> None:
     try:
         conn = await asyncpg.connect(url, timeout=10)
     except Exception as e:
-        print(f"❌ Ошибка подключения к БД: {e}")
+        print(f"❌ DB connection error: {e}")
         return
     
     try:
-        print(f"📊 Статистика пользователя {user_id}:")
+        print(f"📊 Statistics for user {user_id}:")
         
-        # Статистика кейсов
+        # Case statistics
         case_stats = await conn.fetch(
             """
             SELECT case_id, stat, cnt, updated_at 
@@ -144,63 +144,63 @@ async def show_user_stats(user_id: int) -> None:
         )
         
         if case_stats:
-            print("\n   Статистика кейсов:")
+            print("\n   Case statistics:")
             for row in case_stats:
-                print(f"     {row['case_id']}.{row['stat']}: {row['cnt']} (обновлено: {row['updated_at']})")
+                print(f"     {row['case_id']}.{row['stat']}: {row['cnt']} (updated: {row['updated_at']})")
         else:
-            print("   Статистика кейсов: отсутствует")
+            print("   Case statistics: none")
         
-        # Приглашения к опросу
+        # Survey invites
         invite = await conn.fetchrow(
             "SELECT sent_at FROM rating_invites WHERE user_id = $1", user_id
         )
         
         if invite:
-            print(f"   Приглашение к опросу: отправлено {invite['sent_at']}")
+            print(f"   Survey invite: sent {invite['sent_at']}")
         else:
-            print("   Приглашение к опросу: не отправлялось")
+            print("   Survey invite: not sent")
         
-        # Оценки
+        # Ratings
         ratings = await conn.fetch(
             "SELECT question, rating, updated_at FROM bot_ratings WHERE user_id = $1", user_id
         )
         
         if ratings:
-            print("\n   Оценки бота:")
+            print("\n   Bot ratings:")
             for row in ratings:
-                print(f"     {row['question']}: {row['rating']}/10 (обновлено: {row['updated_at']})")
+                print(f"     {row['question']}: {row['rating']}/10 (updated: {row['updated_at']})")
         else:
-            print("   Оценки бота: отсутствуют")
+            print("   Bot ratings: none")
             
     except Exception as e:
-        print(f"❌ Ошибка выполнения запросов: {e}")
+        print(f"❌ Error executing queries: {e}")
         
     finally:
         await conn.close()
 
 
 def print_usage():
-    """Показать справку по использованию."""
+    """Show usage help."""
     print("""
-Служебный скрипт для сброса статистики пользователя
+Utility script to reset user statistics
 
-Использование:
-    python reset_user_stats.py <user_id>           # Сброс для конкретного пользователя
-    python reset_user_stats.py --all               # Сброс для ВСЕХ пользователей (ОСТОРОЖНО!)
-    python reset_user_stats.py --show <user_id>    # Показать статистику пользователя
-    python reset_user_stats.py --help              # Показать эту справку
+Usage:
+    python reset_user_stats.py <user_id>           # Reset for specific user
+    python reset_user_stats.py --all               # Reset for ALL users (CAUTION!)
+    python reset_user_stats.py --show <user_id>    # Show user statistics
+    python reset_user_stats.py --help              # Show this help
 
-Примеры:
+Examples:
     python reset_user_stats.py 123456789
     python reset_user_stats.py --show 123456789
     python reset_user_stats.py --all
 
-Что сбрасывается:
-    - Счетчики кейсов (started, completed, out_of_moves, auto_finished)
-    - Приглашения к опросу (флаг отправки)
-    - Оценки бота (закомментировано по умолчанию)
+What gets reset:
+    - Case counters (started, completed, out_of_moves, auto_finished)
+    - Survey invites (sent flag)
+    - Bot ratings (commented out by default)
 
-После сброса пользователь будет получать приглашение к опросу после первого завершенного кейса.
+After reset, the user will receive a survey invite after the first completed case.
 """)
 
 
@@ -216,32 +216,32 @@ async def main():
         return
     
     if arg == "--all":
-        response = input("⚠️  ВНИМАНИЕ! Это сбросит статистику ВСЕХ пользователей. Продолжить? (yes/no): ")
+        response = input("⚠️  WARNING! This will reset statistics for ALL users. Continue? (yes/no): ")
         if response.lower() == "yes":
             await reset_user_stats(reset_all=True)
         else:
-            print("Операция отменена")
+            print("Operation cancelled")
         return
     
     if arg == "--show":
         if len(sys.argv) < 3:
-            print("❌ Не указан user_id для показа статистики")
-            print("Использование: python reset_user_stats.py --show <user_id>")
+            print("❌ user_id not specified for showing statistics")
+            print("Usage: python reset_user_stats.py --show <user_id>")
             return
         
         try:
             user_id = int(sys.argv[2])
             await show_user_stats(user_id)
         except ValueError:
-            print("❌ user_id должен быть числом")
+            print("❌ user_id must be a number")
         return
     
-    # Обычный сброс для конкретного пользователя
+    # Normal reset for specific user
     try:
         user_id = int(arg)
         await reset_user_stats(user_id=user_id)
     except ValueError:
-        print("❌ user_id должен быть числом")
+        print("❌ user_id must be a number")
         print_usage()
 
 

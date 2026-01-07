@@ -1,13 +1,13 @@
 """
-Скрипт для тестирования диалоговых моделей вне интерфейса бота.
+Script for testing dialogue models outside the bot interface.
 
-Позволяет:
-- Выбрать кейс (career_dialog, fb_employee, fb_peer)
-- Протестировать диалоговую модель (DIALOGUE_MODEL)
-- Протестировать рецензента (REVIEWER_MODEL)
-- Логировать все входы и выходы моделей
+Allows:
+- Selecting a case (career_dialog, fb_employee, fb_peer)
+- Testing the dialogue model (DIALOGUE_MODEL)
+- Testing the reviewer (REVIEWER_MODEL)
+- Logging all model inputs and outputs
 
-Запуск:
+Usage:
     python standalone/test_dialogue_models.py
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Optional
 
-# Добавляем корневую директорию проекта в путь
+# Add project root to path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
@@ -27,12 +27,12 @@ from app.config.settings import Settings
 from app.services.ai_service import initialize_ai_providers, get_ai_gateway
 from app.providers.base import ProviderType
 
-# Импорт конфигураций кейсов
+# Import case configs
 from app.cases.career_dialog.config import CareerDialogConfig, DIALOGUE_MODEL as CAREER_DIALOGUE_MODEL, REVIEWER_MODEL as CAREER_REVIEWER_MODEL
 from app.cases.fb_employee.config import AIDemoConfig, DIALOGUE_MODEL as FB_EMPLOYEE_DIALOGUE_MODEL, REVIEWER_MODEL as FB_EMPLOYEE_REVIEWER_MODEL
 from app.cases.fb_peer.config import FBPeerConfig, DIALOGUE_MODEL as FB_PEER_DIALOGUE_MODEL, REVIEWER_MODEL as FB_PEER_REVIEWER_MODEL
 
-# Настройка логирования
+# Logging setup
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
@@ -41,14 +41,14 @@ logger = logging.getLogger(__name__)
 
 
 class DialogueTester:
-    """Класс для тестирования диалоговых моделей"""
+    """Class for testing dialogue models."""
     
     def __init__(self, case_id: str):
         """
-        Инициализирует тестер для конкретного кейса.
+        Initializes tester for a specific case.
         
         Args:
-            case_id: Идентификатор кейса (career_dialog, fb_employee, fb_peer)
+            case_id: Case identifier (career_dialog, fb_employee, fb_peer)
         """
         self.case_id = case_id
         self.config = self._get_config()
@@ -59,24 +59,24 @@ class DialogueTester:
         self.components_achieved = set()
         self.ai_gateway = get_ai_gateway()
         
-        # Логирование в файл
+        # Log to file
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.log_file = project_root / "standalone" / f"dialogue_test_{case_id}_{timestamp}.log"
         self.log_file.parent.mkdir(exist_ok=True)
         
     def _get_config(self):
-        """Возвращает конфигурацию для выбранного кейса"""
+        """Returns configuration for selected case."""
         configs = {
             "career_dialog": CareerDialogConfig,
             "fb_employee": AIDemoConfig,
             "fb_peer": FBPeerConfig,
         }
         if self.case_id not in configs:
-            raise ValueError(f"Неизвестный кейс: {self.case_id}. Доступны: {list(configs.keys())}")
+            raise ValueError(f"Unknown case: {self.case_id}. Available: {list(configs.keys())}")
         return configs[self.case_id]
     
     def _get_dialogue_model(self) -> str:
-        """Возвращает модель для диалога"""
+        """Returns model for dialogue."""
         models = {
             "career_dialog": CAREER_DIALOGUE_MODEL,
             "fb_employee": FB_EMPLOYEE_DIALOGUE_MODEL,
@@ -85,7 +85,7 @@ class DialogueTester:
         return models[self.case_id]
     
     def _get_reviewer_model(self) -> str:
-        """Возвращает модель для рецензента"""
+        """Returns model for reviewer."""
         models = {
             "career_dialog": CAREER_REVIEWER_MODEL,
             "fb_employee": FB_EMPLOYEE_REVIEWER_MODEL,
@@ -94,13 +94,13 @@ class DialogueTester:
         return models[self.case_id]
     
     def _log(self, message: str):
-        """Логирует сообщение в файл и консоль"""
+        """Logs message to file and console."""
         logger.info(message)
         with open(self.log_file, "a", encoding="utf-8") as f:
             f.write(f"{datetime.now().isoformat()} | {message}\n")
     
     def _log_separator(self, title: str = ""):
-        """Логирует разделитель"""
+        """Logs a separator."""
         separator = "=" * 80
         if title:
             self._log(f"\n{separator}")
@@ -110,7 +110,7 @@ class DialogueTester:
             self._log(separator)
     
     def _parse_ai_response(self, response_text: str) -> dict:
-        """Парсит JSON ответ от ИИ с fallback"""
+        """Parses JSON response from AI with fallback."""
         try:
             start_idx = response_text.find('{')
             end_idx = response_text.rfind('}') + 1
@@ -123,7 +123,7 @@ class DialogueTester:
                     return parsed
                     
         except (json.JSONDecodeError, ValueError) as e:
-            self._log(f"⚠️  Ошибка парсинга JSON: {e}")
+            self._log(f"⚠️  JSON parse error: {e}")
         
         # Fallback
         if self.case_id == "career_dialog":
@@ -135,7 +135,7 @@ class DialogueTester:
                 "Opportunities": False,
                 "Plan": False
             }
-        else:  # fb_employee или fb_peer
+        else:  # fb_employee or fb_peer
             return {
                 "ReplyText": response_text,
                 "Behavior": False,
@@ -146,7 +146,7 @@ class DialogueTester:
             }
     
     def _parse_reviewer_response(self, response_text: str) -> dict:
-        """Парсит JSON ответ от рецензента"""
+        """Parses JSON response from reviewer."""
         try:
             start_idx = response_text.find('{')
             end_idx = response_text.rfind('}') + 1
@@ -159,7 +159,7 @@ class DialogueTester:
                     return parsed
                     
         except (json.JSONDecodeError, ValueError) as e:
-            self._log(f"⚠️  Ошибка парсинга JSON рецензента: {e}")
+            self._log(f"⚠️  Reviewer JSON parse error: {e}")
         
         return {
             "overall": response_text,
@@ -168,7 +168,7 @@ class DialogueTester:
         }
     
     def _extract_dialogue_text(self) -> str:
-        """Извлекает только диалог для рецензента"""
+        """Extracts dialogue only for reviewer."""
         dialogue_lines = []
         for entry in self.dialogue_entries:
             role = entry.get("role", "")
@@ -179,66 +179,66 @@ class DialogueTester:
     
     async def send_user_message(self, user_text: str) -> dict:
         """
-        Отправляет сообщение пользователя модели и возвращает ответ.
+        Sends user message to model and returns response.
         
         Args:
-            user_text: Текст сообщения пользователя
+            user_text: User message text
             
         Returns:
-            dict: Словарь с результатами (parsed_response, raw_response, etc.)
+            dict: Dictionary with results (parsed_response, raw_response, etc.)
         """
         self.turn_count += 1
         
-        self._log_separator(f"ХОД #{self.turn_count}")
+        self._log_separator(f"TURN #{self.turn_count}")
         
-        # Формируем промпт
+        # Format prompt
         user_prompt = self.config.get_user_prompt(user_text)
         system_prompt = self.config.SYSTEM_PROMPT
         
-        # Логируем входные данные
-        self._log("\n📥 ВХОДНЫЕ ДАННЫЕ:")
-        self._log(f"   Модель: {self.dialogue_model}")
-        self._log(f"   User ID: 999999 (тестовый)")
-        self._log(f"\n📝 USER MESSAGE (оригинал):")
+        # Log input data
+        self._log("\n📥 INPUT DATA:")
+        self._log(f"   Model: {self.dialogue_model}")
+        self._log(f"   User ID: 999999 (test)")
+        self._log(f"\n📝 USER MESSAGE (original):")
         self._log(f"   {user_text}")
-        self._log(f"\n📝 USER PROMPT (отправляется в модель):")
+        self._log(f"\n📝 USER PROMPT (sent to model):")
         self._log(f"   {user_prompt}")
         self._log(f"\n📝 SYSTEM PROMPT:")
-        for line in system_prompt.split('\n')[:10]:  # Первые 10 строк
+        for line in system_prompt.split('\n')[:10]:  # First 10 lines
             self._log(f"   {line}")
-        self._log(f"   ... (всего {len(system_prompt)} символов)")
+        self._log(f"   ... (total {len(system_prompt)} chars)")
         
-        # Отправляем запрос
-        self._log("\n⏳ Отправка запроса к AI...")
+        # Send request
+        self._log("\n⏳ Sending request to AI...")
         response = await self.ai_gateway.send_message(
-            user_id=999999,  # Тестовый ID
+            user_id=999999,  # Test ID
             message=user_prompt,
             system_prompt=system_prompt,
             provider_type=ProviderType.OPENAI,
             model_override=self.dialogue_model,
         )
         
-        # Логируем сырой ответ
-        self._log("\n📤 ОТВЕТ МОДЕЛИ (RAW):")
+        # Log raw response
+        self._log("\n📤 MODEL RESPONSE (RAW):")
         if not response.success:
-            self._log(f"   ❌ ОШИБКА: {response.error}")
+            self._log(f"   ❌ ERROR: {response.error}")
             return {
                 "success": False,
                 "error": response.error,
                 "turn": self.turn_count
             }
         
-        raw_content = response.content or "(пустой ответ)"
+        raw_content = response.content or "(empty response)"
         self._log(f"   {raw_content}")
         
-        # Парсим JSON
+        # Parse JSON
         parsed_response = self._parse_ai_response(raw_content)
         
-        self._log("\n📊 РАСПАРСЕННЫЙ ОТВЕТ:")
+        self._log("\n📊 PARSED RESPONSE:")
         self._log(f"   ReplyText: {parsed_response.get('ReplyText', 'N/A')}")
         
-        # Логируем флаги компонентов
-        self._log("\n🎯 ФЛАГИ КОМПОНЕНТОВ:")
+        # Log component flags
+        self._log("\n🎯 COMPONENT FLAGS:")
         if self.case_id == "career_dialog":
             components = ["Aspirations", "Strengths", "Development", "Opportunities", "Plan"]
             labels = self.config.CAREER_LABELS
@@ -252,29 +252,29 @@ class DialogueTester:
             label = labels.get(key, key)
             self._log(f"   {status} {label}: {value}")
             
-            # Обновляем достигнутые компоненты
+            # Update achieved components
             if value:
                 self.components_achieved.add(key)
         
-        # Сохраняем в историю диалога
+        # Save to dialogue history
         if self.case_id == "career_dialog":
-            user_role = "Руководитель"
-            ai_role = "Максим"
+            user_role = "Manager"
+            ai_role = "Maxim"
         elif self.case_id == "fb_employee":
-            user_role = "Руководитель"
-            ai_role = "Евгений"
+            user_role = "Manager"
+            ai_role = "Evgeny"
         else:  # fb_peer
-            user_role = "Коллега"
-            ai_role = "Александр"
+            user_role = "Colleague"
+            ai_role = "Alexander"
         
         self.dialogue_entries.append({"role": user_role, "text": user_text})
         self.dialogue_entries.append({"role": ai_role, "text": parsed_response.get("ReplyText", "")})
         
-        # Статус прогресса
-        self._log(f"\n📈 ПРОГРЕСС:")
-        self._log(f"   Ход: {self.turn_count}/{self.config.MAX_DIALOGUE_TURNS}")
-        self._log(f"   Компоненты: {len(self.components_achieved)}/5")
-        self._log(f"   Достигнуты: {', '.join(sorted(self.components_achieved))}")
+        # Progress status
+        self._log(f"\n📈 PROGRESS:")
+        self._log(f"   Turn: {self.turn_count}/{self.config.MAX_DIALOGUE_TURNS}")
+        self._log(f"   Components: {len(self.components_achieved)}/5")
+        self._log(f"   Achieved: {', '.join(sorted(self.components_achieved))}")
         
         return {
             "success": True,
@@ -290,53 +290,53 @@ class DialogueTester:
     
     async def request_review(self) -> dict:
         """
-        Запрашивает анализ диалога у рецензента.
+        Requests dialogue analysis from reviewer.
         
         Returns:
-            dict: Словарь с результатами рецензирования
+            dict: Dictionary with review results
         """
-        self._log_separator("ЗАПРОС РЕЦЕНЗИРОВАНИЯ")
+        self._log_separator("REVIEW REQUEST")
         
-        # Извлекаем диалог
+        # Extract dialogue
         dialogue_text = self._extract_dialogue_text()
         
         if not dialogue_text.strip():
-            self._log("❌ Диалог пустой, рецензирование невозможно")
+            self._log("❌ Dialogue is empty, review impossible")
             return {
                 "success": False,
-                "error": "Диалог слишком короткий"
+                "error": "Dialogue too short"
             }
         
-        # Формируем промпт для рецензента
+        # Format reviewer prompt
         reviewer_prompt = self.config.get_reviewer_prompt(dialogue_text)
         reviewer_system_prompt = self.config.REVIEWER_SYSTEM_PROMPT
         
-        # Логируем входные данные рецензента
-        self._log("\n📥 ВХОДНЫЕ ДАННЫЕ РЕЦЕНЗЕНТА:")
-        self._log(f"   Модель: {self.reviewer_model}")
-        self._log(f"   User ID: 1999999 (тестовый рецензент)")
+        # Log reviewer input data
+        self._log("\n📥 REVIEWER INPUT DATA:")
+        self._log(f"   Model: {self.reviewer_model}")
+        self._log(f"   User ID: 1999999 (test reviewer)")
         
-        self._log(f"\n📝 ДИАЛОГ ДЛЯ АНАЛИЗА:")
-        for line in dialogue_text.split('\n')[:20]:  # Первые 20 строк
+        self._log(f"\n📝 DIALOGUE FOR ANALYSIS:")
+        for line in dialogue_text.split('\n')[:20]:  # First 20 lines
             self._log(f"   {line}")
         if len(dialogue_text.split('\n')) > 20:
-            self._log(f"   ... (всего {len(dialogue_text.split(chr(10)))} строк)")
+            self._log(f"   ... (total {len(dialogue_text.split(chr(10)))} lines)")
         
         self._log(f"\n📝 REVIEWER PROMPT:")
         for line in reviewer_prompt.split('\n')[:15]:
             self._log(f"   {line}")
-        self._log(f"   ... (всего {len(reviewer_prompt)} символов)")
+        self._log(f"   ... (total {len(reviewer_prompt)} chars)")
         
         self._log(f"\n📝 REVIEWER SYSTEM PROMPT:")
         for line in reviewer_system_prompt.split('\n')[:10]:
             self._log(f"   {line}")
-        self._log(f"   ... (всего {len(reviewer_system_prompt)} символов)")
+        self._log(f"   ... (total {len(reviewer_system_prompt)} chars)")
         
-        # Очищаем контекст рецензента
+        # Clear reviewer context
         self.ai_gateway.clear_conversation(1999999)
         
-        # Отправляем запрос
-        self._log("\n⏳ Отправка запроса к рецензенту...")
+        # Send request
+        self._log("\n⏳ Sending request to reviewer...")
         response = await self.ai_gateway.send_message(
             user_id=1999999,
             message=reviewer_prompt,
@@ -345,33 +345,33 @@ class DialogueTester:
             model_override=self.reviewer_model
         )
         
-        # Логируем ответ рецензента
-        self._log("\n📤 ОТВЕТ РЕЦЕНЗЕНТА (RAW):")
+        # Log reviewer response
+        self._log("\n📤 REVIEWER RESPONSE (RAW):")
         if not response.success:
-            self._log(f"   ❌ ОШИБКА: {response.error}")
+            self._log(f"   ❌ ERROR: {response.error}")
             return {
                 "success": False,
                 "error": response.error
             }
         
-        raw_content = response.content or "(пустой ответ)"
+        raw_content = response.content or "(empty response)"
         self._log(f"   {raw_content}")
         
-        # Парсим ответ рецензента
+        # Parse reviewer response
         parsed_review = self._parse_reviewer_response(raw_content)
         
-        self._log("\n📊 РАСПАРСЕННЫЙ АНАЛИЗ:")
+        self._log("\n📊 PARSED ANALYSIS:")
         self._log(f"   Overall: {parsed_review.get('overall', 'N/A')}")
         
         good_points = parsed_review.get("goodPoints", [])
         if good_points:
-            self._log(f"\n   ✅ Что получилось хорошо:")
+            self._log(f"\n   ✅ What went well:")
             for i, point in enumerate(good_points, 1):
                 self._log(f"      {i}. {point}")
         
         improvement_points = parsed_review.get("improvementPoints", [])
         if improvement_points:
-            self._log(f"\n   💡 Что можно улучшить:")
+            self._log(f"\n   💡 What could be improved:")
             for i, point in enumerate(improvement_points, 1):
                 self._log(f"      {i}. {point}")
         
@@ -384,106 +384,106 @@ class DialogueTester:
         }
     
     def print_summary(self):
-        """Выводит итоговую сводку по диалогу"""
-        self._log_separator("ИТОГОВАЯ СВОДКА")
-        self._log(f"📊 Кейс: {self.case_id}")
-        self._log(f"📊 Всего ходов: {self.turn_count}")
-        self._log(f"📊 Достигнуто компонентов: {len(self.components_achieved)}/5")
-        self._log(f"📊 Список компонентов: {', '.join(sorted(self.components_achieved)) if self.components_achieved else 'нет'}")
-        self._log(f"📊 Лог-файл: {self.log_file}")
+        """Prints final summary of the dialogue."""
+        self._log_separator("FINAL SUMMARY")
+        self._log(f"📊 Case: {self.case_id}")
+        self._log(f"📊 Total turns: {self.turn_count}")
+        self._log(f"📊 Components achieved: {len(self.components_achieved)}/5")
+        self._log(f"📊 Component list: {', '.join(sorted(self.components_achieved)) if self.components_achieved else 'none'}")
+        self._log(f"📊 Log file: {self.log_file}")
         self._log_separator()
 
 
 async def interactive_test(case_id: str):
     """
-    Запускает интерактивное тестирование диалоговой модели.
+    Runs interactive testing of dialogue model.
     
     Args:
-        case_id: Идентификатор кейса
+        case_id: Case identifier
     """
     print("\n" + "=" * 80)
-    print(f"🧪 ТЕСТИРОВАНИЕ ДИАЛОГОВОЙ МОДЕЛИ: {case_id.upper()}")
+    print(f"🧪 DIALOGUE MODEL TESTING: {case_id.upper()}")
     print("=" * 80)
     
     tester = DialogueTester(case_id)
     
-    # Показываем информацию о кейсе
-    print(f"\n📋 Конфигурация кейса:")
+    # Show case info
+    print(f"\n📋 Case Configuration:")
     print(f"   Case ID: {tester.case_id}")
     print(f"   Dialogue Model: {tester.dialogue_model}")
     print(f"   Reviewer Model: {tester.reviewer_model}")
     print(f"   Max Turns: {tester.config.MAX_DIALOGUE_TURNS}")
-    print(f"   Лог-файл: {tester.log_file}")
+    print(f"   Log file: {tester.log_file}")
     
-    print(f"\n📝 Стартовое сообщение кейса:")
+    print(f"\n📝 Case Start Message:")
     print(tester.config.get_start_message())
     
     print("\n" + "-" * 80)
-    print("💬 НАЧАЛО ДИАЛОГА")
+    print("💬 DIALOGUE START")
     print("-" * 80)
-    print("\nВведите реплику (или команды: 'review' - получить анализ, 'quit' - выход):\n")
+    print("\nEnter reply (or commands: 'review' - get analysis, 'quit' - exit):\n")
     
     while True:
         try:
-            # Получаем ввод пользователя
-            user_input = input(f"Ход {tester.turn_count + 1}> ").strip()
+            # Get user input
+            user_input = input(f"Turn {tester.turn_count + 1}> ").strip()
             
             if not user_input:
                 continue
             
-            # Обработка команд
+            # Handle commands
             if user_input.lower() in ['quit', 'exit', 'q']:
-                print("\n👋 Выход из тестирования...")
+                print("\n👋 Exiting test...")
                 break
             
             if user_input.lower() in ['review', 'r']:
-                print("\n🔍 Запрос анализа диалога...")
+                print("\n🔍 Requesting dialogue analysis...")
                 result = await tester.request_review()
                 
                 if result["success"]:
                     parsed_review = result["parsed_review"]
-                    print(f"\n📊 АНАЛИЗ РЕЦЕНЗЕНТА:")
+                    print(f"\n📊 REVIEWER ANALYSIS:")
                     print(f"\n{parsed_review.get('overall', 'N/A')}")
                     
                     good_points = parsed_review.get("goodPoints", [])
                     if good_points:
-                        print(f"\n✅ Что получилось хорошо:")
+                        print(f"\n✅ What went well:")
                         for i, point in enumerate(good_points, 1):
                             print(f"   {i}. {point}")
                     
                     improvement_points = parsed_review.get("improvementPoints", [])
                     if improvement_points:
-                        print(f"\n💡 Что можно улучшить:")
+                        print(f"\n💡 What could be improved:")
                         for i, point in enumerate(improvement_points, 1):
                             print(f"   {i}. {point}")
                 else:
-                    print(f"\n❌ Ошибка: {result.get('error', 'Неизвестная ошибка')}")
+                    print(f"\n❌ Error: {result.get('error', 'Unknown error')}")
                 
                 print("\n" + "-" * 80)
                 continue
             
-            # Отправляем сообщение
+            # Send message
             result = await tester.send_user_message(user_input)
             
             if not result["success"]:
-                print(f"\n❌ Ошибка: {result.get('error', 'Неизвестная ошибка')}")
+                print(f"\n❌ Error: {result.get('error', 'Unknown error')}")
                 continue
             
-            # Выводим ответ модели
+            # Show model response
             parsed = result["parsed_response"]
             reply_text = parsed.get("ReplyText", "")
             
-            # Определяем имя персонажа
+            # Determine character name
             if case_id == "career_dialog":
-                character_name = "Максим"
+                character_name = "Maxim"
             elif case_id == "fb_employee":
-                character_name = "Евгений"
+                character_name = "Evgeny"
             else:
-                character_name = "Александр"
+                character_name = "Alexander"
             
             print(f"\n{character_name}: {reply_text}")
             
-            # Показываем флаги (если хотя бы один True)
+            # Show flags (if any True)
             if case_id == "career_dialog":
                 components = ["Aspirations", "Strengths", "Development", "Opportunities", "Plan"]
             else:
@@ -491,110 +491,110 @@ async def interactive_test(case_id: str):
             
             detected = [k for k in components if parsed.get(k, False)]
             if detected:
-                print(f"   [Обнаружено: {', '.join(detected)}]")
+                print(f"   [Detected: {', '.join(detected)}]")
             
-            # Показываем прогресс
-            print(f"   📊 Прогресс: {len(result['components_achieved'])}/5 компонентов, ход {result['turn']}/{tester.config.MAX_DIALOGUE_TURNS}")
+            # Show progress
+            print(f"   📊 Progress: {len(result['components_achieved'])}/5 components, turn {result['turn']}/{tester.config.MAX_DIALOGUE_TURNS}")
             
-            # Проверяем условия завершения
+            # Check completion conditions
             if result["all_components_achieved"]:
-                print("\n✅ Все компоненты достигнуты!")
+                print("\n✅ All components achieved!")
                 
-                auto_review = input("\n🔍 Запросить анализ автоматически? (y/n): ").strip().lower()
+                auto_review = input("\n🔍 Request analysis automatically? (y/n): ").strip().lower()
                 if auto_review == 'y':
                     result = await tester.request_review()
                     if result["success"]:
                         parsed_review = result["parsed_review"]
-                        print(f"\n📊 АНАЛИЗ РЕЦЕНЗЕНТА:")
+                        print(f"\n📊 REVIEWER ANALYSIS:")
                         print(f"\n{parsed_review.get('overall', 'N/A')}")
                         
                         good_points = parsed_review.get("goodPoints", [])
                         if good_points:
-                            print(f"\n✅ Что получилось хорошо:")
+                            print(f"\n✅ What went well:")
                             for i, point in enumerate(good_points, 1):
                                 print(f"   {i}. {point}")
                         
                         improvement_points = parsed_review.get("improvementPoints", [])
                         if improvement_points:
-                            print(f"\n💡 Что можно улучшить:")
+                            print(f"\n💡 What could be improved:")
                             for i, point in enumerate(improvement_points, 1):
                                 print(f"   {i}. {point}")
                 break
             
             if result["max_turns_reached"]:
-                print(f"\n⏱️ Достигнут лимит ходов ({tester.config.MAX_DIALOGUE_TURNS})")
+                print(f"\n⏱️ Turn limit reached ({tester.config.MAX_DIALOGUE_TURNS})")
                 
-                auto_review = input("\n🔍 Запросить анализ автоматически? (y/n): ").strip().lower()
+                auto_review = input("\n🔍 Request analysis automatically? (y/n): ").strip().lower()
                 if auto_review == 'y':
                     result = await tester.request_review()
                     if result["success"]:
                         parsed_review = result["parsed_review"]
-                        print(f"\n📊 АНАЛИЗ РЕЦЕНЗЕНТА:")
+                        print(f"\n📊 REVIEWER ANALYSIS:")
                         print(f"\n{parsed_review.get('overall', 'N/A')}")
                         
                         good_points = parsed_review.get("goodPoints", [])
                         if good_points:
-                            print(f"\n✅ Что получилось хорошо:")
+                            print(f"\n✅ What went well:")
                             for i, point in enumerate(good_points, 1):
                                 print(f"   {i}. {point}")
                         
                         improvement_points = parsed_review.get("improvementPoints", [])
                         if improvement_points:
-                            print(f"\n💡 Что можно улучшить:")
+                            print(f"\n💡 What could be improved:")
                             for i, point in enumerate(improvement_points, 1):
                                 print(f"   {i}. {point}")
                 break
             
-            print()  # Пустая строка для читаемости
+            print()  # Empty line for readability
             
         except KeyboardInterrupt:
-            print("\n\n⚠️  Прервано пользователем")
+            print("\n\n⚠️  Interrupted by user")
             break
         except Exception as e:
-            print(f"\n❌ Неожиданная ошибка: {e}")
-            logger.exception("Ошибка в интерактивном тестировании")
+            print(f"\n❌ Unexpected error: {e}")
+            logger.exception("Error in interactive testing")
             break
     
-    # Итоговая сводка
+    # Final summary
     print("\n" + "=" * 80)
     tester.print_summary()
-    print("\n✅ Все логи сохранены в файл: " + str(tester.log_file))
+    print("\n✅ All logs saved to file: " + str(tester.log_file))
 
 
 async def main():
-    """Главная функция"""
+    """Main function."""
     print("\n" + "=" * 80)
-    print("🧪 ТЕСТИРОВАНИЕ ДИАЛОГОВЫХ МОДЕЛЕЙ")
+    print("🧪 DIALOGUE MODEL TESTING")
     print("=" * 80)
     
-    # Инициализация AI провайдеров
-    print("\n⏳ Инициализация AI провайдеров...")
+    # Initialize AI providers
+    print("\n⏳ Initializing AI providers...")
     try:
         initialize_ai_providers()
         ai_gateway = get_ai_gateway()
         available = ai_gateway.get_available_providers()
         
         if not available:
-            print("❌ AI провайдеры недоступны. Проверьте конфигурацию (OPENAI_API_KEY в .env)")
+            print("❌ AI providers unavailable. Check configuration (OPENAI_API_KEY in .env)")
             return
         
-        print(f"✅ Инициализированы провайдеры: {[p.value for p in available]}")
+        print(f"✅ Initialized providers: {[p.value for p in available]}")
     except Exception as e:
-        print(f"❌ Ошибка инициализации: {e}")
-        logger.exception("Ошибка инициализации AI провайдеров")
+        print(f"❌ Initialization error: {e}")
+        logger.exception("AI providers initialization error")
         return
     
-    # Выбор кейса
-    print("\n📋 Доступные кейсы:")
-    print("   1. career_dialog - Карьерный диалог")
-    print("   2. fb_employee - Обратная связь сотруднику (ПРОВД)")
-    print("   3. fb_peer - Обратная связь коллеге (ПРОВД)")
+    # Select case
+    print("\n📋 Available cases:")
+    print("   1. career_dialog - Career Dialog")
+    print("   2. fb_employee - Employee Feedback (PROVD)")
+    print("   3. fb_peer - Peer Feedback (PROVD)")
     
     while True:
-        choice = input("\nВыберите кейс (1-3) или 'q' для выхода: ").strip()
+        choice = input("\nSelect case (1-3) or 'q' to exit: ").strip()
         
         if choice.lower() in ['q', 'quit', 'exit']:
-            print("👋 До свидания!")
+            print("👋 Goodbye!")
             return
         
         case_map = {
@@ -607,21 +607,20 @@ async def main():
             case_id = case_map[choice]
             await interactive_test(case_id)
             
-            # Спросить, хотим ли продолжить
-            again = input("\n🔄 Протестировать другой кейс? (y/n): ").strip().lower()
+            # Ask if continue
+            again = input("\n🔄 Test another case? (y/n): ").strip().lower()
             if again != 'y':
-                print("👋 До свидания!")
+                print("👋 Goodbye!")
                 break
         else:
-            print("❌ Неверный выбор. Попробуйте снова.")
+            print("❌ Invalid choice. Try again.")
 
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\n\n⚠️  Программа прервана пользователем")
+        print("\n\n⚠️  Program interrupted by user")
     except Exception as e:
-        print(f"\n❌ Критическая ошибка: {e}")
-        logger.exception("Критическая ошибка")
-
+        print(f"\n❌ Critical error: {e}")
+        logger.exception("Critical error")

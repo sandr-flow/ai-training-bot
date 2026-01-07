@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Интерактивный помощник для тестирования бота.
-Позволяет легко управлять статистикой пользователей для тестирования.
+Interactive helper for bot testing.
+Allows easy user statistics management for testing.
 """
 
 import asyncio
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-# Добавляем корневую директорию проекта в путь
+# Add project root to path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
@@ -24,9 +24,9 @@ class TestHelper:
         self.conn: Optional[asyncpg.Connection] = None
     
     async def connect(self) -> bool:
-        """Подключение к базе данных."""
+        """Connect to database."""
         if not self.settings.DATABASE_URL:
-            print("❌ DATABASE_URL не настроен в .env файле")
+            print("❌ DATABASE_URL not set in .env file")
             return False
         
         url = normalize_db_url(self.settings.DATABASE_URL)
@@ -35,16 +35,16 @@ class TestHelper:
             self.conn = await asyncpg.connect(url, timeout=10)
             return True
         except Exception as e:
-            print(f"❌ Ошибка подключения к БД: {e}")
+            print(f"❌ DB connection error: {e}")
             return False
     
     async def disconnect(self):
-        """Отключение от базы данных."""
+        """Disconnect from database."""
         if self.conn:
             await self.conn.close()
     
     async def find_users(self) -> list:
-        """Найти всех пользователей с какой-либо активностью."""
+        """Find all users with any activity."""
         if not self.conn:
             return []
         
@@ -69,19 +69,19 @@ class TestHelper:
         return users
     
     async def show_user_details(self, user_id: int):
-        """Показать подробную информацию о пользователе."""
+        """Show detailed user information."""
         if not self.conn:
             return
         
-        print(f"\n📊 Подробная статистика пользователя {user_id}:")
+        print(f"\n📊 Detailed statistics for user {user_id}:")
         
-        # Роль пользователя
+        # User role
         role = await self.conn.fetchval(
             "SELECT role FROM authorized_users WHERE user_id = $1", user_id
         )
-        print(f"   Роль: {role or 'не авторизован'}")
+        print(f"   Role: {role or 'not authorized'}")
         
-        # Статистика кейсов
+        # Case statistics
         case_stats = await self.conn.fetch("""
             SELECT case_id, stat, cnt, updated_at 
             FROM case_stats 
@@ -90,52 +90,52 @@ class TestHelper:
         """, user_id)
         
         if case_stats:
-            print("\n   📈 Статистика кейсов:")
+            print("\n   📈 Case statistics:")
             current_case = None
             for row in case_stats:
                 if current_case != row['case_id']:
                     current_case = row['case_id']
                     print(f"     🎯 {current_case}:")
-                print(f"       {row['stat']}: {row['cnt']} (обновлено: {row['updated_at'].strftime('%Y-%m-%d %H:%M')})")
+                print(f"       {row['stat']}: {row['cnt']} (updated: {row['updated_at'].strftime('%Y-%m-%d %H:%M')})")
         else:
-            print("   📈 Статистика кейсов: отсутствует")
+            print("   📈 Case statistics: none")
         
-        # Приглашения к опросу
+        # Survey invites
         invite = await self.conn.fetchrow(
             "SELECT sent_at FROM rating_invites WHERE user_id = $1", user_id
         )
         
         if invite:
-            print(f"\n   📧 Приглашение к опросу: отправлено {invite['sent_at'].strftime('%Y-%m-%d %H:%M:%S')}")
+            print(f"\n   📧 Survey invite: sent {invite['sent_at'].strftime('%Y-%m-%d %H:%M:%S')}")
         else:
-            print("\n   📧 Приглашение к опросу: не отправлялось")
+            print("\n   📧 Survey invite: not sent")
         
-        # Оценки
+        # Ratings
         ratings = await self.conn.fetch(
             "SELECT question, rating, updated_at FROM bot_ratings WHERE user_id = $1 ORDER BY updated_at", user_id
         )
         
         if ratings:
-            print("\n   ⭐ Оценки бота:")
+            print("\n   ⭐ Bot ratings:")
             for row in ratings:
-                print(f"     {row['question']}: {row['rating']}/10 (дата: {row['updated_at'].strftime('%Y-%m-%d %H:%M')})")
+                print(f"     {row['question']}: {row['rating']}/10 (date: {row['updated_at'].strftime('%Y-%m-%d %H:%M')})")
         else:
-            print("\n   ⭐ Оценки бота: отсутствуют")
+            print("\n   ⭐ Bot ratings: none")
     
     async def reset_user(self, user_id: int, include_ratings: bool = False):
-        """Сброс статистики пользователя."""
+        """Reset user statistics."""
         if not self.conn:
             return
         
-        print(f"🔄 Сброс статистики для пользователя {user_id}...")
+        print(f"🔄 Resetting statistics for user {user_id}...")
         
-        # Сброс счетчиков кейсов
+        # Reset case counters
         result1 = await self.conn.execute(
             "DELETE FROM case_stats WHERE user_id = $1", user_id
         )
         deleted_stats = int(result1.split()[-1])
         
-        # Сброс приглашений к опросу
+        # Reset rating invites
         result2 = await self.conn.execute(
             "DELETE FROM rating_invites WHERE user_id = $1", user_id
         )
@@ -143,37 +143,37 @@ class TestHelper:
         
         deleted_ratings = 0
         if include_ratings:
-            # Сброс оценок
+            # Reset ratings
             result3 = await self.conn.execute(
                 "DELETE FROM bot_ratings WHERE user_id = $1", user_id
             )
             deleted_ratings = int(result3.split()[-1])
         
-        print(f"   ✅ Удалено записей case_stats: {deleted_stats}")
-        print(f"   ✅ Удалено записей rating_invites: {deleted_invites}")
+        print(f"   ✅ Deleted case_stats records: {deleted_stats}")
+        print(f"   ✅ Deleted rating_invites records: {deleted_invites}")
         if include_ratings:
-            print(f"   ✅ Удалено записей bot_ratings: {deleted_ratings}")
+            print(f"   ✅ Deleted bot_ratings records: {deleted_ratings}")
         
-        print(f"✅ Пользователь {user_id} теперь выглядит как новый!")
+        print(f"✅ User {user_id} now looks like new!")
     
     async def show_menu(self):
-        """Показать главное меню."""
+        """Show main menu."""
         while True:
             print("\n" + "="*50)
-            print("🤖 ТЕСТОВЫЙ ПОМОЩНИК ДЛЯ БОТА EMCO")
+            print("🤖 EMCO BOT TEST HELPER")
             print("="*50)
-            print("1. Показать всех пользователей")
-            print("2. Подробная информация о пользователе")
-            print("3. Сбросить статистику пользователя")
-            print("4. Сбросить статистику пользователя (включая оценки)")
-            print("5. Найти пользователей, готовых к опросу")
-            print("0. Выход")
+            print("1. Show all users")
+            print("2. Detailed user info")
+            print("3. Reset user statistics")
+            print("4. Reset user statistics (including ratings)")
+            print("5. Find users ready for survey")
+            print("0. Exit")
             print("="*50)
             
-            choice = input("Выберите действие (0-5): ").strip()
+            choice = input("Select action (0-5): ").strip()
             
             if choice == "0":
-                print("👋 До свидания!")
+                print("👋 Goodbye!")
                 break
             elif choice == "1":
                 await self.show_all_users()
@@ -186,61 +186,61 @@ class TestHelper:
             elif choice == "5":
                 await self.show_survey_ready_users()
             else:
-                print("❌ Неверный выбор. Попробуйте еще раз.")
+                print("❌ Invalid choice. Try again.")
     
     async def show_all_users(self):
-        """Показать всех пользователей."""
+        """Show all users."""
         users = await self.find_users()
         
         if not users:
-            print("\n📭 Пользователи не найдены")
+            print("\n📭 No users found")
             return
         
-        print(f"\n👥 Найдено пользователей: {len(users)}")
+        print(f"\n👥 Found users: {len(users)}")
         print("-" * 80)
-        print(f"{'ID':>12} | {'Роль':>8} | {'Завершено':>10} | {'Опрос':>15} | {'Оценок':>7}")
+        print(f"{'ID':>12} | {'Role':>8} | {'Completed':>10} | {'Survey':>15} | {'Ratings':>7}")
         print("-" * 80)
         
         for user in users:
             user_id = user['user_id']
-            role = user['role'] or 'нет'
+            role = user['role'] or 'none'
             completed = user['completed_cases']
-            invite_status = "отправлен" if user['invite_sent'] else "нет"
+            invite_status = "sent" if user['invite_sent'] else "no"
             ratings = user['ratings_given']
             
             print(f"{user_id:>12} | {role:>8} | {completed:>10} | {invite_status:>15} | {ratings:>7}")
     
     async def show_user_info(self):
-        """Показать информацию о конкретном пользователе."""
+        """Show info for specific user."""
         try:
-            user_id = int(input("\nВведите ID пользователя: ").strip())
+            user_id = int(input("\nEnter user ID: ").strip())
             await self.show_user_details(user_id)
         except ValueError:
-            print("❌ ID пользователя должен быть числом")
+            print("❌ User ID must be a number")
     
     async def reset_user_stats(self, include_ratings: bool):
-        """Сбросить статистику пользователя."""
+        """Reset user statistics."""
         try:
-            user_id = int(input("\nВведите ID пользователя для сброса: ").strip())
+            user_id = int(input("\nEnter user ID to reset: ").strip())
             
-            # Показываем текущую статистику
+            # Show current stats
             await self.show_user_details(user_id)
             
-            confirm = input(f"\n⚠️  Сбросить статистику пользователя {user_id}? (yes/no): ").strip().lower()
+            confirm = input(f"\n⚠️  Reset statistics for user {user_id}? (yes/no): ").strip().lower()
             if confirm == "yes":
                 await self.reset_user(user_id, include_ratings)
             else:
-                print("Операция отменена")
+                print("Operation cancelled")
                 
         except ValueError:
-            print("❌ ID пользователя должен быть числом")
+            print("❌ User ID must be a number")
     
     async def show_survey_ready_users(self):
-        """Показать пользователей, которые готовы получить опрос."""
+        """Show users ready to receive survey."""
         if not self.conn:
             return
         
-        # Пользователи с завершенными кейсами, но без отправленного опроса
+        # Users with completed cases but no survey sent
         users = await self.conn.fetch("""
             SELECT cs.user_id, 
                    COUNT(DISTINCT cs.case_id) as completed_cases,
@@ -255,18 +255,18 @@ class TestHelper:
         ready_users = [u for u in users if not u['invite_sent']]
         already_invited = [u for u in users if u['invite_sent']]
         
-        print(f"\n🎯 Пользователи, готовые к опросу: {len(ready_users)}")
+        print(f"\n🎯 Users ready for survey: {len(ready_users)}")
         if ready_users:
             print("-" * 40)
-            print(f"{'ID':>12} | {'Завершено кейсов':>15}")
+            print(f"{'ID':>12} | {'Completed cases':>15}")
             print("-" * 40)
             for user in ready_users:
                 print(f"{user['user_id']:>12} | {user['completed_cases']:>15}")
         
-        print(f"\n📧 Пользователи, уже получившие опрос: {len(already_invited)}")
+        print(f"\n📧 Users who already received survey: {len(already_invited)}")
         if already_invited:
             print("-" * 60)
-            print(f"{'ID':>12} | {'Завершено кейсов':>15} | {'Опрос отправлен':>20}")
+            print(f"{'ID':>12} | {'Completed cases':>15} | {'Survey sent':>20}")
             print("-" * 60)
             for user in already_invited:
                 invite_date = user['invite_sent'].strftime('%Y-%m-%d %H:%M')

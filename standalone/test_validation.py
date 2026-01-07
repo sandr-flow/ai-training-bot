@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Безопасный тестовый скрипт для проверки системы валидации входных данных.
-Не использует реальные API ключи и не делает запросы к LLM сервисам.
+Safe test script for validation system verification.
+Does not use real API keys and does not make requests to LLM services.
 """
 
 import asyncio
@@ -11,11 +11,11 @@ from pathlib import Path
 from io import BytesIO
 from unittest.mock import Mock
 
-# Добавляем корневую директорию проекта в PATH
+# Add project root to PATH
 project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
 
-# Мокаем aiogram для тестирования без Telegram API
+# Mock aiogram for testing without Telegram API
 class MockMessage:
     def __init__(self, text=None, voice=None, from_user_id=12345):
         self.text = text
@@ -29,12 +29,12 @@ class MockVoice:
         self.duration = duration
         self.file_id = "mock_file_id"
 
-# Импортируем после мокинга
+# Import after mocking
 from app.services.validation_service import InputValidator, ValidationError
 from app.config.settings import Settings
 
 class ValidationTester:
-    """Класс для безопасного тестирования валидации"""
+    """Class for safe validation testing."""
     
     def __init__(self):
         self.validator = InputValidator()
@@ -42,7 +42,7 @@ class ValidationTester:
         self.test_results = []
     
     def log_test(self, test_name: str, passed: bool, details: str = ""):
-        """Логирует результат теста"""
+        """Logs test result."""
         status = "✅ PASS" if passed else "❌ FAIL"
         self.test_results.append((test_name, passed))
         print(f"{status} {test_name}")
@@ -50,221 +50,221 @@ class ValidationTester:
             print(f"    {details}")
     
     def test_text_validation_basic(self):
-        """Тест базовой валидации текста"""
-        print("\n🔤 Тестирование текстовой валидации:")
+        """Test basic text validation."""
+        print("\n🔤 Text Validation Testing:")
         
-        # Тест 1: Нормальный текст
+        # Test 1: Normal text
         try:
-            result = self.validator.validate_text("Привет! Как дела?")
-            self.log_test("Обычный текст", True, f"Результат: '{result}'")
+            result = self.validator.validate_text("Hello! How are you?")
+            self.log_test("Normal text", True, f"Result: '{result}'")
         except Exception as e:
-            self.log_test("Обычный текст", False, str(e))
+            self.log_test("Normal text", False, str(e))
         
-        # Тест 2: Пустой текст
+        # Test 2: Empty text
         try:
             self.validator.validate_text("")
-            self.log_test("Пустой текст", False, "Должна была быть ошибка")
+            self.log_test("Empty text", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Пустой текст", True, f"Правильно отклонён: {e.message}")
+            self.log_test("Empty text", True, f"Correctly rejected: {e.message}")
         
-        # Тест 3: Слишком длинный текст
-        long_text = "А" * (self.settings.TEXT_MAX_LENGTH + 1)
+        # Test 3: Too long text
+        long_text = "A" * (self.settings.TEXT_MAX_LENGTH + 1)
         try:
             self.validator.validate_text(long_text)
-            self.log_test("Слишком длинный текст", False, "Должна была быть ошибка")
+            self.log_test("Too long text", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Слишком длинный текст", True, f"Правильно отклонён: {e.message}")
+            self.log_test("Too long text", True, f"Correctly rejected: {e.message}")
         
-        # Тест 4: Слишком много строк
-        many_lines = "\n".join(["строка"] * (self.settings.TEXT_MAX_LINES + 1))
+        # Test 4: Too many lines
+        many_lines = "\n".join(["line"] * (self.settings.TEXT_MAX_LINES + 1))
         try:
             self.validator.validate_text(many_lines)
-            self.log_test("Слишком много строк", False, "Должна была быть ошибка")
+            self.log_test("Too many lines", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Слишком много строк", True, f"Правильно отклонён: {e.message}")
+            self.log_test("Too many lines", True, f"Correctly rejected: {e.message}")
         
-        # Тест 5: Спам (много повторяющихся символов)
-        spam_text = "а" * 60  # больше 50 повторяющихся символов
+        # Test 5: Spam (many repeating chars)
+        spam_text = "a" * 60  # more than 50 repeating chars
         try:
             self.validator.validate_text(spam_text)
-            self.log_test("Спам-текст", False, "Должна была быть ошибка")
+            self.log_test("Spam text", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Спам-текст", True, f"Правильно отклонён: {e.message}")
+            self.log_test("Spam text", True, f"Correctly rejected: {e.message}")
     
     def test_voice_validation(self):
-        """Тест валидации голосовых сообщений"""
-        print("\n🎤 Тестирование валидации голосовых сообщений:")
+        """Test voice message validation."""
+        print("\n🎤 Voice Validation Testing:")
         
-        # Тест 1: Нормальный голосовой файл
+        # Test 1: Normal voice file
         try:
-            self.validator.validate_voice_file(1024 * 1024, 30.0)  # 1MB, 30 сек
-            self.log_test("Нормальный голосовой файл", True)
+            self.validator.validate_voice_file(1024 * 1024, 30.0)  # 1MB, 30 sec
+            self.log_test("Normal voice file", True)
         except Exception as e:
-            self.log_test("Нормальный голосовой файл", False, str(e))
+            self.log_test("Normal voice file", False, str(e))
         
-        # Тест 2: Слишком большой файл
+        # Test 2: File too big
         try:
-            big_size = int(self.settings.VOICE_MAX_SIZE_MB * 1024 * 1024 * 1.1)  # на 10% больше лимита
+            big_size = int(self.settings.VOICE_MAX_SIZE_MB * 1024 * 1024 * 1.1)  # 10% over limit
             self.validator.validate_voice_file(big_size, 30.0)
-            self.log_test("Слишком большой файл", False, "Должна была быть ошибка")
+            self.log_test("File too big", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Слишком большой файл", True, f"Правильно отклонён: {e.message}")
+            self.log_test("File too big", True, f"Correctly rejected: {e.message}")
         
-        # Тест 3: Слишком длинное аудио
+        # Test 3: Audio too long
         try:
             self.validator.validate_voice_file(1024, self.settings.VOICE_MAX_DURATION_SEC + 10)
-            self.log_test("Слишком длинное аудио", False, "Должна была быть ошибка")
+            self.log_test("Audio too long", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Слишком длинное аудио", True, f"Правильно отклонён: {e.message}")
+            self.log_test("Audio too long", True, f"Correctly rejected: {e.message}")
         
-        # Тест 4: Слишком короткое аудио
+        # Test 4: Audio too short
         try:
-            self.validator.validate_voice_file(1024, 0.1)  # 0.1 сек
-            self.log_test("Слишком короткое аудио", False, "Должна была быть ошибка")
+            self.validator.validate_voice_file(1024, 0.1)  # 0.1 sec
+            self.log_test("Audio too short", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Слишком короткое аудио", True, f"Правильно отклонён: {e.message}")
+            self.log_test("Audio too short", True, f"Correctly rejected: {e.message}")
     
     def test_transcription_validation(self):
-        """Тест валидации транскрибированного текста"""
-        print("\n📝 Тестирование валидации транскрибации:")
+        """Test transcribed text validation."""
+        print("\n📝 Transcription Validation Testing:")
         
-        # Тест 1: Нормальная транскрибация
+        # Test 1: Normal transcription
         try:
-            result = self.validator.validate_transcribed_text("Привет, как дела?")
-            self.log_test("Нормальная транскрибация", True, f"Результат: '{result}'")
+            result = self.validator.validate_transcribed_text("Hello, how are you?")
+            self.log_test("Normal transcription", True, f"Result: '{result}'")
         except Exception as e:
-            self.log_test("Нормальная транскрибация", False, str(e))
+            self.log_test("Normal transcription", False, str(e))
         
-        # Тест 2: Пустая транскрибация
+        # Test 2: Empty transcription
         try:
             self.validator.validate_transcribed_text("")
-            self.log_test("Пустая транскрибация", False, "Должна была быть ошибка")
+            self.log_test("Empty transcription", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Пустая транскрибация", True, f"Правильно отклонена: {e.message}")
+            self.log_test("Empty transcription", True, f"Correctly rejected: {e.message}")
         
-        # Тест 3: Транскрибация с артефактами (не должна отклоняться как спам)
-        weird_transcription = "эээ... ммм... ну... типа того..."
+        # Test 3: Transcription with artifacts (should not be rejected as spam)
+        weird_transcription = "umm... hmm... well... sort of..."
         try:
             result = self.validator.validate_transcribed_text(weird_transcription)
-            self.log_test("Транскрибация с артефактами", True, "Корректно принята")
+            self.log_test("Transcription with artifacts", True, "Correctly accepted")
         except Exception as e:
-            self.log_test("Транскрибация с артефактами", False, str(e))
+            self.log_test("Transcription with artifacts", False, str(e))
     
     async def test_message_validation(self):
-        """Тест валидации Telegram сообщений"""
-        print("\n💬 Тестирование валидации сообщений:")
+        """Test Telegram message validation."""
+        print("\n💬 Message Validation Testing:")
         
-        # Тест 1: Нормальное текстовое сообщение
+        # Test 1: Normal text message
         try:
-            mock_msg = MockMessage(text="Привет! Как дела?")
+            mock_msg = MockMessage(text="Hello! How are you?")
             result = await self.validator.validate_and_process_text(mock_msg)
-            self.log_test("Нормальное сообщение", True, f"Результат: '{result}'")
+            self.log_test("Normal message", True, f"Result: '{result}'")
         except Exception as e:
-            self.log_test("Нормальное сообщение", False, str(e))
+            self.log_test("Normal message", False, str(e))
         
-        # Тест 2: Сообщение без текста
+        # Test 2: Message without text
         try:
             mock_msg = MockMessage(text=None)
             await self.validator.validate_and_process_text(mock_msg)
-            self.log_test("Сообщение без текста", False, "Должна была быть ошибка")
+            self.log_test("Message without text", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Сообщение без текста", True, f"Правильно отклонено: {e.message}")
+            self.log_test("Message without text", True, f"Correctly rejected: {e.message}")
         
-        # Тест 3: Голосовое сообщение
+        # Test 3: Voice message
         try:
-            mock_voice = MockVoice(1024 * 1024, 30.0)  # 1MB, 30 сек
+            mock_voice = MockVoice(1024 * 1024, 30.0)  # 1MB, 30 sec
             mock_msg = MockMessage(voice=mock_voice)
             await self.validator.validate_and_process_voice(mock_msg)
-            self.log_test("Нормальное голосовое", True)
+            self.log_test("Normal voice", True)
         except Exception as e:
-            self.log_test("Нормальное голосовое", False, str(e))
+            self.log_test("Normal voice", False, str(e))
         
-        # Тест 4: Сообщение без голоса
+        # Test 4: Message without voice
         try:
             mock_msg = MockMessage(voice=None)
             await self.validator.validate_and_process_voice(mock_msg)
-            self.log_test("Сообщение без голоса", False, "Должна была быть ошибка")
+            self.log_test("Message without voice", False, "Should have been an error")
         except ValidationError as e:
-            self.log_test("Сообщение без голоса", True, f"Правильно отклонено: {e.message}")
+            self.log_test("Message without voice", True, f"Correctly rejected: {e.message}")
     
     def test_rate_limiting(self):
-        """Тест rate limiting (осторожно, не истощает реальные лимиты)"""
-        print("\n⏰ Тестирование rate limiting:")
+        """Test rate limiting (careful, does not deplete real limits)."""
+        print("\n⏰ Rate Limiting Testing:")
         
-        user_id = 99999  # тестовый ID
+        user_id = 99999  # test ID
         
-        # Тест: много быстрых запросов от одного пользователя
+        # Test: many fast requests from one user
         rate_limited = False
         try:
             for i in range(self.settings.MAX_REQUESTS_PER_MINUTE + 1):
                 self.validator._check_rate_limit(user_id)
         except ValidationError as e:
             rate_limited = True
-            self.log_test("Rate limiting", True, f"Заблокировано после {i+1} запросов: {e.message}")
+            self.log_test("Rate limiting", True, f"Blocked after {i+1} requests: {e.message}")
         
         if not rate_limited:
-            self.log_test("Rate limiting", False, "Rate limit не сработал")
+            self.log_test("Rate limiting", False, "Rate limit did not trigger")
     
     def test_configuration(self):
-        """Тест конфигурации"""
-        print("\n⚙️ Тестирование конфигурации:")
+        """Test configuration."""
+        print("\n⚙️ Configuration Testing:")
         
-        # Проверяем, что лимиты загружены корректно
+        # Check that limits are loaded correctly
         config_ok = True
         config_details = []
         
         if self.settings.TEXT_MAX_LENGTH <= 0:
             config_ok = False
-            config_details.append("TEXT_MAX_LENGTH должен быть > 0")
+            config_details.append("TEXT_MAX_LENGTH must be > 0")
         else:
             config_details.append(f"TEXT_MAX_LENGTH = {self.settings.TEXT_MAX_LENGTH}")
         
         if self.settings.VOICE_MAX_SIZE_MB <= 0:
             config_ok = False
-            config_details.append("VOICE_MAX_SIZE_MB должен быть > 0")
+            config_details.append("VOICE_MAX_SIZE_MB must be > 0")
         else:
             config_details.append(f"VOICE_MAX_SIZE_MB = {self.settings.VOICE_MAX_SIZE_MB}")
         
         if self.settings.MAX_REQUESTS_PER_MINUTE <= 0:
             config_ok = False
-            config_details.append("MAX_REQUESTS_PER_MINUTE должен быть > 0")
+            config_details.append("MAX_REQUESTS_PER_MINUTE must be > 0")
         else:
             config_details.append(f"MAX_REQUESTS_PER_MINUTE = {self.settings.MAX_REQUESTS_PER_MINUTE}")
         
-        self.log_test("Конфигурация", config_ok, "; ".join(config_details))
+        self.log_test("Configuration", config_ok, "; ".join(config_details))
     
     def print_summary(self):
-        """Выводит итоговую сводку"""
+        """Prints final summary."""
         total_tests = len(self.test_results)
         passed_tests = sum(1 for _, passed in self.test_results if passed)
         failed_tests = total_tests - passed_tests
         
-        print(f"\n📊 Итоговая сводка:")
-        print(f"Всего тестов: {total_tests}")
-        print(f"✅ Прошло: {passed_tests}")
-        print(f"❌ Провалилось: {failed_tests}")
-        print(f"Успешность: {(passed_tests/total_tests*100):.1f}%")
+        print(f"\n📊 Final Summary:")
+        print(f"Total tests: {total_tests}")
+        print(f"✅ Passed: {passed_tests}")
+        print(f"❌ Failed: {failed_tests}")
+        print(f"Success rate: {(passed_tests/total_tests*100):.1f}%")
         
         if failed_tests == 0:
-            print("\n🎉 Все тесты прошли успешно! Система валидации работает корректно.")
+            print("\n🎉 All tests passed successfully! Validation system is working correctly.")
         else:
-            print(f"\n⚠️  Найдено {failed_tests} проблем. Проверьте результаты выше.")
+            print(f"\n⚠️  Found {failed_tests} problems. Check results above.")
         
         return failed_tests == 0
 
 async def main():
-    """Главная функция тестирования"""
-    print("🧪 Запуск безопасного тестирования системы валидации")
+    """Main testing function."""
+    print("🧪 Starting Validation System Safe Testing")
     print("=" * 60)
-    print("💡 Этот скрипт НЕ использует реальные API ключи")
-    print("💡 Никаких запросов к внешним сервисам НЕ делается")
-    print("💡 Ваши лимиты в безопасности!")
+    print("💡 This script does NOT use real API keys")
+    print("💡 No requests to external services are made")
+    print("💡 Your limits are safe!")
     print("=" * 60)
     
     tester = ValidationTester()
     
     try:
-        # Запускаем все тесты
+        # Run all tests
         tester.test_configuration()
         tester.test_text_validation_basic()
         tester.test_voice_validation()
@@ -272,18 +272,18 @@ async def main():
         await tester.test_message_validation()
         tester.test_rate_limiting()
         
-        # Выводим итоги
+        # Print summary
         success = tester.print_summary()
         
         return 0 if success else 1
         
     except Exception as e:
-        print(f"\n💥 Критическая ошибка при тестировании: {e}")
-        print("Проверьте, что все зависимости установлены и проект настроен корректно.")
+        print(f"\n💥 Critical error during testing: {e}")
+        print("Check that all dependencies are installed and project is configured correctly.")
         return 2
 
 if __name__ == "__main__":
-    # Убеждаемся, что не используем реальные API ключи
+    # Ensure real API keys are not used
     os.environ.pop("OPENAI_API_KEY", None)
     os.environ.pop("BOT_TOKEN", None)
     
