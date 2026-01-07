@@ -1,12 +1,12 @@
 """
-Тестовый скрипт для проверки фоллбэка ревьюера.
+Test script for reviewer fallback verification.
 
-Отправляет 11 сообщений одновременно к ревьюеру для проверки
-переключения с primary провайдера (Gemini) на fallback (OpenAI).
+Sends 11 messages simultaneously to the reviewer to verify
+switching from the primary provider (Gemini) to fallback (OpenAI).
 
-Для теста временно заменяется Gemini API ключ на невалидный,
-что вызывает гарантированную ошибку и активацию fallback механизма.
-Это позволяет тестировать без траты лимита запросов.
+For testing purposes, the Gemini API key is temporarily replaced with an invalid one,
+triggering a guaranteed error and fallback mechanism activation.
+This allows testing without consuming request limits.
 
 
 """
@@ -21,7 +21,7 @@ from app.config.settings import Settings
 from app.services.ai_service import initialize_ai_providers, send_reviewer_message
 from app.providers.gateway import gateway
 
-# Настройка логирования
+# Logging setup
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
@@ -37,13 +37,13 @@ async def send_single_message(
     system_prompt: str,
     start_time: float,
 ) -> dict:
-    """Отправляет одно сообщение ревьюеру и возвращает результат."""
+    """Sends a single message to the reviewer and returns the result."""
     msg_start = time.time()
     
-    logger.info(f"📤 Сообщение #{message_num}/11 - запуск...")
+    logger.info(f"📤 Message #{message_num}/11 - starting...")
     
     try:
-        # Отправляем сообщение ревьюеру
+        # Send message to reviewer
         response = await send_reviewer_message(
             case_id=test_case_id,
             user_id=test_user_id,
@@ -65,13 +65,13 @@ async def send_single_message(
         
         if response.success:
             logger.info(
-                f"✅ Сообщение #{message_num} - УСПЕХ! "
-                f"Время: {msg_duration:.2f}с, Длина: {len(response.content)} символов"
+                f"✅ Message #{message_num} - SUCCESS! "
+                f"Time: {msg_duration:.2f}s, Length: {len(response.content)} chars"
             )
         else:
             logger.error(
-                f"❌ Сообщение #{message_num} - ОШИБКА: {response.error} "
-                f"(время: {msg_duration:.2f}с)"
+                f"❌ Message #{message_num} - ERROR: {response.error} "
+                f"(time: {msg_duration:.2f}s)"
             )
         
         return result
@@ -80,7 +80,7 @@ async def send_single_message(
         msg_duration = time.time() - msg_start
         elapsed = time.time() - start_time
         
-        logger.error(f"💥 Сообщение #{message_num} - ИСКЛЮЧЕНИЕ: {e}")
+        logger.error(f"💥 Message #{message_num} - EXCEPTION: {e}")
         
         return {
             "message_num": message_num,
@@ -93,64 +93,64 @@ async def send_single_message(
 
 
 async def test_reviewer_fallback():
-    """Тестирует фоллбэк ревьюера при превышении лимита запросов."""
+    """Tests reviewer fallback when request limit is exceeded."""
     
-    # Инициализация
+    # Initialization
     logger.info("=" * 80)
-    logger.info("ТЕСТ ФОЛЛБЭКА РЕВЬЮЕРА")
+    logger.info("REVIEWER FALLBACK TEST")
     logger.info("=" * 80)
     
-    # Временно отключаем БД для теста (используем только in-memory хранилище)
+    # Temporarily disable DB for test (use in-memory storage only)
     original_db_url = os.environ.get('DATABASE_URL')
     if original_db_url:
         os.environ['DATABASE_URL'] = ''
-        logger.info("\n⚠️  БД отключена для теста (используется in-memory хранилище)")
+        logger.info("\n⚠️  DB disabled for test (using in-memory storage)")
     
-    # Временно заменяем Gemini API ключ на невалидный для принудительного фоллбэка
+    # Temporarily replace Gemini API key with invalid one to force fallback
     original_gemini_key = os.environ.get('GEMINI_API_KEY')
     if original_gemini_key:
         os.environ['GEMINI_API_KEY'] = 'INVALID_KEY_FOR_TESTING_FALLBACK'
-        logger.info("⚠️  Gemini API ключ заменен на невалидный для теста фоллбэка")
+        logger.info("⚠️  Gemini API key replaced with invalid one for fallback test")
     
-    # Инициализируем AI провайдеры
-    logger.info("\n🔧 Инициализация AI провайдеров...")
+    # Initialize AI providers
+    logger.info("\n🔧 Initializing AI providers...")
     initialize_ai_providers()
     
     available = [p.value for p in gateway.get_available_providers()]
-    logger.info(f"✅ Доступные провайдеры: {available}")
+    logger.info(f"✅ Available providers: {available}")
     
-    # Параметры теста
-    test_user_id = 999999  # Тестовый ID пользователя
-    test_case_id = "fb_employee"  # Используем fb_employee кейс
-    num_messages = 2  # Количество сообщений
+    # Test parameters
+    test_user_id = 999999  # Test user ID
+    test_case_id = "fb_employee"  # Use fb_employee case
+    num_messages = 2  # Number of messages
     
-    logger.info(f"\n📋 Параметры теста:")
-    logger.info(f"  - Кейс: {test_case_id}")
+    logger.info(f"\n📋 Test parameters:")
+    logger.info(f"  - Case: {test_case_id}")
     logger.info(f"  - User ID: {test_user_id}")
-    logger.info(f"  - Количество сообщений: {num_messages}")
-    logger.info(f"  - Режим отправки: АСИНХРОННЫЙ (все сразу)")
-    logger.info(f"  - Primary: GEMINI (невалидный ключ → гарантированная ошибка)")
-    logger.info(f"  - Fallback: OPENAI (gpt-5) ← все запросы пойдут сюда")
+    logger.info(f"  - Message count: {num_messages}")
+    logger.info(f"  - Sending mode: ASYNCHRONOUS (all at once)")
+    logger.info(f"  - Primary: GEMINI (invalid key → guaranteed error)")
+    logger.info(f"  - Fallback: OPENAI (gpt-5) ← all requests will go here")
     
-    # Тестовое сообщение для ревьюера
+    # Test message for reviewer
     test_message = """
-Диалог между пользователем и подчиненным:
+Dialogue between user and employee:
 
-User: Привет, как дела с проектом?
-Employee: Привет! Все идет по плану, завтра сдаем.
+User: Hi, how is the project going?
+Employee: Hi! Everything is going according to plan, we are submitting tomorrow.
 
-Оцени качество разговора.
+Evaluate the quality of the conversation.
 """
     
-    system_prompt = "Ты - ревьюер разговоров. Оцени качество диалога и дай краткую обратную связь."
+    system_prompt = "You are a conversation reviewer. Evaluate the quality of the dialogue and give brief feedback."
     
     logger.info("\n" + "=" * 80)
-    logger.info("🚀 ОТПРАВКА 11 СООБЩЕНИЙ ОДНОВРЕМЕННО")
+    logger.info("🚀 SENDING 11 MESSAGES SIMULTANEOUSLY")
     logger.info("=" * 80 + "\n")
     
     start_time = time.time()
     
-    # Создаем 11 задач для параллельной отправки
+    # Create 11 tasks for parallel sending
     tasks = [
         send_single_message(
             message_num=i,
@@ -163,35 +163,35 @@ Employee: Привет! Все идет по плану, завтра сдаем
         for i in range(1, num_messages + 1)
     ]
     
-    # Запускаем все задачи параллельно
-    logger.info(f"⚡ Запуск {num_messages} асинхронных запросов...")
+    # Run all tasks in parallel
+    logger.info(f"⚡ Starting {num_messages} async requests...")
     results = await asyncio.gather(*tasks, return_exceptions=False)
     
     total_time = time.time() - start_time
     
-    # Сортируем результаты по номеру сообщения
+    # Sort results by message number
     results = sorted(results, key=lambda r: r["message_num"])
     
-    # Вывод итоговой статистики
+    # Final statistics output
     logger.info("\n" + "=" * 80)
-    logger.info("📊 ИТОГОВАЯ СТАТИСТИКА")
+    logger.info("📊 FINAL STATISTICS")
     logger.info("=" * 80)
     
     successful = sum(1 for r in results if r["success"])
     failed = sum(1 for r in results if not r["success"])
     avg_duration = sum(r["duration"] for r in results) / len(results) if results else 0
     
-    logger.info(f"\n✅ Успешных запросов: {successful}/{num_messages}")
-    logger.info(f"❌ Неудачных запросов: {failed}/{num_messages}")
-    logger.info(f"⏱️  Общее время теста: {total_time:.2f} сек")
-    logger.info(f"⏱️  Среднее время ответа: {avg_duration:.2f} сек")
-    logger.info(f"⚡ Запросов в секунду: {num_messages / total_time:.2f}")
+    logger.info(f"\n✅ Successful requests: {successful}/{num_messages}")
+    logger.info(f"❌ Failed requests: {failed}/{num_messages}")
+    logger.info(f"⏱️  Total test time: {total_time:.2f} sec")
+    logger.info(f"⏱️  Average response time: {avg_duration:.2f} sec")
+    logger.info(f"⚡ Requests per second: {num_messages / total_time:.2f}")
     
-    # Детальная таблица результатов
+    # Detailed results table
     logger.info("\n" + "─" * 80)
-    logger.info("ДЕТАЛЬНЫЕ РЕЗУЛЬТАТЫ:")
+    logger.info("DETAILED RESULTS:")
     logger.info("─" * 80)
-    logger.info(f"{'№':>3} | {'Статус':^10} | {'Время (сек)':>12} | {'Длина':>8} | Ошибка")
+    logger.info(f"{'No':>3} | {'Status':^10} | {'Time (sec)':>12} | {'Length':>8} | Error")
     logger.info("─" * 80)
     
     for r in results:
@@ -203,32 +203,32 @@ Employee: Привет! Все идет по плану, завтра сдаем
     
     logger.info("─" * 80)
     
-    # Анализ фоллбэка
+    # Fallback analysis
     logger.info("\n" + "=" * 80)
-    logger.info("🔍 АНАЛИЗ ФОЛЛБЭКА")
+    logger.info("🔍 FALLBACK ANALYSIS")
     logger.info("=" * 80)
     
     if failed > 0:
-        logger.info(f"\n⚠️  Обнаружены ошибки ({failed} запросов).")
-        logger.info("   ❌ ФОЛЛБЭК НЕ СРАБОТАЛ!")
-        logger.info("   Ожидаемое поведение:")
-        logger.info("   1. Primary провайдер (Gemini с невалидным ключом) возвращает ошибку")
-        logger.info("   2. Система автоматически переключается на fallback (OpenAI)")
-        logger.info("   3. Все запросы успешно обрабатываются через OpenAI")
-        logger.info("\n   Проверьте логи выше для деталей.")
+        logger.info(f"\n⚠️  Errors detected ({failed} requests).")
+        logger.info("   ❌ FALLBACK DID NOT WORK!")
+        logger.info("   Expected behavior:")
+        logger.info("   1. Primary provider (Gemini with invalid key) returns error")
+        logger.info("   2. System automatically switches to fallback (OpenAI)")
+        logger.info("   3. All requests are successfully processed via OpenAI")
+        logger.info("\n   Check logs above for details.")
     else:
-        logger.info(f"\n✅ ВСЕ ЗАПРОСЫ УСПЕШНЫ!")
-        logger.info("   ✅ ФОЛЛБЭК СРАБОТАЛ КОРРЕКТНО!")
-        logger.info("\n   Что произошло:")
-        logger.info("   1. ❌ Gemini вернул ошибку (невалидный API ключ)")
-        logger.info("   2. ✅ Система автоматически переключилась на OpenAI")
-        logger.info("   3. ✅ Все 11 запросов обработаны через fallback провайдер")
+        logger.info(f"\n✅ ALL REQUESTS SUCCESSFUL!")
+        logger.info("   ✅ FALLBACK WORKED CORRECTLY!")
+        logger.info("\n   What happened:")
+        logger.info("   1. ❌ Gemini returned error (invalid API key)")
+        logger.info("   2. ✅ System automatically switched to OpenAI")
+        logger.info("   3. ✅ All 11 requests processed via fallback provider")
     
     logger.info("\n" + "=" * 80)
-    logger.info("✅ ТЕСТ ЗАВЕРШЕН")
+    logger.info("✅ TEST COMPLETED")
     logger.info("=" * 80)
     
-    # Восстанавливаем оригинальные значения
+    # Restore original values
     if original_db_url:
         os.environ['DATABASE_URL'] = original_db_url
     if original_gemini_key:
@@ -236,15 +236,14 @@ Employee: Привет! Все идет по плану, завтра сдаем
 
 
 async def main():
-    """Точка входа в тестовый скрипт."""
+    """Entry point for test script."""
     try:
         await test_reviewer_fallback()
     except KeyboardInterrupt:
-        logger.info("\n\n⚠️  Тест прерван пользователем")
+        logger.info("\n\n⚠️  Test interrupted by user")
     except Exception as e:
-        logger.error(f"\n\n💥 Критическая ошибка: {e}", exc_info=True)
+        logger.error(f"\n\n💥 Critical error: {e}", exc_info=True)
 
 
 if __name__ == "__main__":
     asyncio.run(main())
-

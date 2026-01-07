@@ -26,7 +26,7 @@ target_metadata = None
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
 
-# Получаем DATABASE_URL из окружения (устанавливается в run_migrations)
+# Get DATABASE_URL from environment (set in run_migrations)
 database_url = os.environ.get('DATABASE_URL')
 if database_url:
     config.set_main_option('sqlalchemy.url', database_url)
@@ -63,16 +63,16 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
-    # Добавляем SSL параметры для psycopg2 (libpq v16 совместимость)
+    # Add SSL parameters for psycopg2 (libpq v16 compatibility)
     configuration = config.get_section(config.config_ini_section, {})
     
-    # Если URL содержит удаленный хост, добавляем SSL параметры
+    # If URL contains remote host, add SSL parameters
     db_url = configuration.get('sqlalchemy.url', '')
     if db_url and not ('localhost' in db_url or '127.0.0.1' in db_url):
         configuration['sqlalchemy.connect_args'] = {
-            'sslmode': 'prefer',  # prefer вместо require для большей совместимости
-            'gssencmode': 'disable',  # Отключаем GSS шифрование (фикс для libpq v16)
-            'connect_timeout': 30  # Увеличен таймаут для стабильности
+            'sslmode': 'prefer',  # prefer instead of require for broader compatibility
+            'gssencmode': 'disable',  # Disable GSS encryption (fix for libpq v16)
+            'connect_timeout': 30  # Increased timeout for stability
         }
     
     connectable = engine_from_config(
