@@ -1,43 +1,43 @@
-# AI Провайдеры
+# AI Providers
 
 ## OpenAI
 
-**Конфигурация:**
+**Configuration:**
 ```
 OPENAI_API_KEY=sk-...
 ```
 
-**Модели:**
-- gpt-5 - ревьювер
-- gpt-5-mini - диалоги
+**Models:**
+- gpt-5 — reviewer
+- gpt-5-mini — dialogues
 
-**Аудио:**
-- Формат: MP3, MP4, MPEG, MPGA, M4A, OGG, FLAC, WAV, WEBM
-- Макс. размер: 25 МБ
-- Транскрибация: gpt-4o-transcribe
+**Audio:**
+- Formats: MP3, MP4, MPEG, MPGA, M4A, OGG, FLAC, WAV, WEBM
+- Max size: 25 MB
+- Transcription: gpt-4o-transcribe
 
 ---
 
 ## Google Gemini
 
-**Конфигурация:**
+**Configuration:**
 ```
 GEMINI_API_KEY=your-google-api-key
 ```
-Получить: https://aistudio.google.com/apikey
+Get key: https://aistudio.google.com/apikey
 
-**Модели:**
+**Models:**
 - gemini-2.5-flash 
 
-**Аудио:**
-- Формат: audio/wav, audio/mp3, audio/aac, audio/ogg, audio/flac
-- Макс. размер: 20 МБ
-- Макс. длина: 15 минут
-- Встроенное распознавание
+**Audio:**
+- Formats: audio/wav, audio/mp3, audio/aac, audio/ogg, audio/flac
+- Max size: 20 MB
+- Max duration: 15 minutes
+- Built-in speech recognition
 
 ---
 
-## Использование в коде
+## Code Usage
 
 **OpenAI:**
 ```python
@@ -63,7 +63,7 @@ response = await ai_gateway.send_message(
 )
 ```
 
-**Gemini с аудио:**
+**Gemini with audio:**
 ```python
 from io import BytesIO
 
@@ -73,7 +73,7 @@ await message.bot.download(file, buffer)
 
 response = await ai_gateway.send_message(
     user_id=user_id,
-    message="Распознай это аудио",
+    message="Transcribe this audio",
     system_prompt=system_prompt,
     provider_type=ProviderType.GEMINI,
     audio_bytes=buffer
@@ -82,7 +82,7 @@ response = await ai_gateway.send_message(
 
 ---
 
-## Зависимости
+## Dependencies
 
 ```bash
 pip install openai>=1.0
@@ -92,21 +92,21 @@ pip install -r requirements.txt
 
 ---
 
-## Отладка
+## Debugging
 
-**Доступные провайдеры:**
+**Available providers:**
 ```python
 available_providers = gateway.get_available_providers()
 print([p.value for p in available_providers])
 ```
 
-**Логи:**
+**Logging:**
 ```python
 import logging
 logging.getLogger("app.providers.gemini").setLevel(logging.DEBUG)
 ```
 
-**Тест:**
+**Test:**
 ```python
 from app.services.ai_service import initialize_ai_providers, get_ai_gateway
 

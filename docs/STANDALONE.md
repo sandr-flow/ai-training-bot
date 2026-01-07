@@ -1,36 +1,36 @@
-# Standalone Скрипты
+# Standalone Scripts
 
-Утилиты для тестирования, анализа и обслуживания без интерфейса бота.
+Utilities for testing, analysis, and maintenance without the bot interface.
 
 ## Database
 
-- **db_analyzer.py** - анализ БД, статистика, JSON-дамп
-- **db_to_sheets.py** - периодический экспорт статистики в Google Sheets
-- **reset_user_stats.py** - сброс статистики пользователя
-- **cleanup_case_stats.py** - удаление статистики по case_id
+- **db_analyzer.py** — database analysis, statistics, JSON dump
+- **db_to_sheets.py** — periodic statistics export to Google Sheets
+- **reset_user_stats.py** — reset user statistics
+- **cleanup_case_stats.py** — delete statistics by case_id
 
 ## Testing
 
-- **test_dialogue_models.py** - тестирование диалоговых AI моделей
-- **test_transcription.py** - тестирование транскрибации аудио
-- **demo_validation.py** - демо системы валидации
-- **standalone_validation_test.py** - автономные тесты валидации (без API)
-- **interactive_validation_test.py** - интерактивное тестирование валидации
-- **test_validation.py** - тесты валидации с моками
-- **test_helper.py** - просмотр/сброс данных в БД
+- **test_dialogue_models.py** — test dialogue AI models
+- **test_transcription.py** — test audio transcription
+- **demo_validation.py** — validation system demo
+- **standalone_validation_test.py** — standalone validation tests (no API)
+- **interactive_validation_test.py** — interactive validation testing
+- **test_validation.py** — validation tests with mocks
+- **test_helper.py** — view/reset database data
 
-## Запуск
+## Usage
 
 ```bash
 cd standalone
 python script_name.py
 ```
 
-## Требования
+## Requirements
 
-Большинство скриптов требуют:
-- `DATABASE_URL` - подключение к PostgreSQL
-- `OPENAI_API_KEY` или `GEMINI_API_KEY` - для тестирования моделей
-- `GSPREAD_SERVICE_ACCOUNT_FILE`, `GSHEETS_*` - для экспорта в Sheets
+Most scripts require:
+- `DATABASE_URL` — PostgreSQL connection
+- `OPENAI_API_KEY` or `GEMINI_API_KEY` — for model testing
+- `GSPREAD_SERVICE_ACCOUNT_FILE`, `GSHEETS_*` — for Sheets export
 
-Все зависимости в `requirements.txt`
+All dependencies in `requirements.txt`
