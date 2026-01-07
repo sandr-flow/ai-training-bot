@@ -1,3 +1,5 @@
+"""Rating keyboard builders for Telegram bot."""
+
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 
@@ -6,6 +8,7 @@ CALLBACK_RATE_PREFIX = "rate:"
 
 
 def rating_scale_inline(question_key: str) -> InlineKeyboardMarkup:
+    """Create 1-10 rating scale keyboard."""
     rows = []
     # 1..10 inline buttons, two rows of five
     buttons = [
@@ -14,21 +17,23 @@ def rating_scale_inline(question_key: str) -> InlineKeyboardMarkup:
     ]
     rows.append(buttons[:5])
     rows.append(buttons[5:])
-    rows.append([InlineKeyboardButton(text="🏠 Главное меню", callback_data="nav:menu")])
+    rows.append([InlineKeyboardButton(text="🏠 Main menu", callback_data="nav:menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def rating_open_inline() -> InlineKeyboardMarkup:
+    """Create start rating button."""
     return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="Начать оценку ⭐", callback_data=f"{CALLBACK_RATE_PREFIX}open")]]
+        inline_keyboard=[[InlineKeyboardButton(text="Start rating ⭐", callback_data=f"{CALLBACK_RATE_PREFIX}open")]]
     )
 
 
 
 def rating_comment_inline() -> InlineKeyboardMarkup:
+    """Create comment input keyboard with skip option."""
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="Пропустить", callback_data=f"{CALLBACK_RATE_PREFIX}comment:skip")],
-            [InlineKeyboardButton(text="🏠 Главное меню", callback_data="nav:menu")],
+            [InlineKeyboardButton(text="Skip", callback_data=f"{CALLBACK_RATE_PREFIX}comment:skip")],
+            [InlineKeyboardButton(text="🏠 Main menu", callback_data="nav:menu")],
         ]
     )
